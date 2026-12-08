@@ -9,7 +9,8 @@
       "io.github.brainage04.actionassist.gametest.PlatformGameTestFabric"
     ],
     "fabric-client-gametest": [
-      "io.github.brainage04.actionassist.gametest.ActionAssistProductionClientGameTest"
+      "io.github.brainage04.actionassist.gametest.ActionAssistProductionClientGameTest",
+      "io.github.brainage04.actionassist.gametest.SelectContainerKeyClientGameTest"
     ]
   }
 }
