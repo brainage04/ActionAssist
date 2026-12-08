@@ -43,7 +43,7 @@
     ],
     "background": true,
     "noaudio": true,
-    "duration_seconds": 42.055732901993906
+    "duration_seconds": 26.838275215995964
   },
   "script_sha256": {
     "recreate.py": "9a9cd7281b325d6148ef982d2b49e84b2753bdba0f5bf727121abc996e83ab46",
@@ -54,5 +54,5 @@
     "source-provenance.json": "bce9c56bb341ed28b285db15e5e7178ddfd8d496bf9e72296c9507be87ff9f52",
     "derivation-method.json": "67714905b25e3cbfae2e1c076bde110f7729817e9f38cb657fa751736188492a"
   },
-  "png_sha256": "a90ea8507f40777f62de16396ac98b7e9323eac150012fefea7ff1b789a82615"
+  "png_sha256": "da68073fe914ffd14cbe3c2e666deffd54c1da9b585901655646bc0f142bc5e1"
 }
