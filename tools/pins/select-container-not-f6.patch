@@ -1,0 +1,13 @@
+diff --git a/src/client/java/io/github/brainage04/actionassist/client/KeyMappingFactory.java b/src/client/java/io/github/brainage04/actionassist/client/KeyMappingFactory.java
+index b711eab..c7fd4bd 100644
+--- a/src/client/java/io/github/brainage04/actionassist/client/KeyMappingFactory.java
++++ b/src/client/java/io/github/brainage04/actionassist/client/KeyMappingFactory.java
+@@ -20,7 +20,7 @@ public final class KeyMappingFactory {
+         return new ActionAssistKeys(
+                 create("key.actionassist.pebble_macro", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_5),
+                 create("key.actionassist.crop_macro", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4),
+-                create("key.actionassist.select_container", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6)
++                create("key.actionassist.select_container", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7)
+         );
+     }
+ 
