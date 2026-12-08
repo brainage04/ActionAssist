@@ -59,7 +59,7 @@ Restart the client after editing the file.
 
 ## Compatibility
 
-The macros automate the pack's mechanics; they do not add pebble drops, crop growth or vein harvesting themselves. The F6 default can conflict with debug controls; rebind it in Key Binds if needed.
+The macros automate the pack's mechanics; they do not add pebble drops, crop growth or vein harvesting themselves. F6 pressed alone has no vanilla function, so the default does not clash. Vanilla uses F6 only together with F3, which opens the debug options screen, and Action Assist ignores that press.
 
 ## Documentation
 
