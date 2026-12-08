@@ -2,7 +2,6 @@ package io.github.brainage04.actionassist.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.actionassist.client.ClientRuntime;
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
@@ -17,14 +16,17 @@ import net.minecraft.world.phys.HitResult;
  * from every key mapping. It does nothing in a recording run, which films the other scenario.
  */
 @SuppressWarnings("UnstableApiUsage")
-public final class SelectContainerKeyClientGameTest implements FabricClientGameTest {
+public final class SelectContainerKeyClientGameTest {
     private static final String RECORDING_START_ENV = "CLIENT_GAMETEST_RECORDING_START_SIGNAL";
     private static final BlockPos CHEST = new BlockPos(0, -60, 3);
     private static final int READY_TIMEOUT_TICKS = 200;
     private static final int KEY_SETTLE_TICKS = 3;
 
-    @Override
-    public void runTest(ClientGameTestContext context) {
+    private SelectContainerKeyClientGameTest() {
+    }
+
+    /** Run from {@link ActionAssistProductionClientGameTest}, after the platform scenario. */
+    public static void run(ClientGameTestContext context) {
         String recording = System.getenv(RECORDING_START_ENV);
         if (recording != null && !recording.isBlank()) {
             return;

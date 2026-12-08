@@ -42,7 +42,7 @@ ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
 ./gradlew --no-daemon --configure-on-demand :mc262Fabric:runProductionClientGameTest
 ```
 
-`SelectContainerKeyClientGameTest` runs in the same two tasks. It presses F6 alone and with F3 held through the client's real keyboard handler and asserts that F6 alone selects the chest and that F3+F6 opens vanilla's debug options without selecting it.
+`SelectContainerKeyClientGameTest` runs from `ActionAssistProductionClientGameTest` in the same two tasks, after the scenario. It presses F6 alone and with F3 held through the client's real keyboard handler and asserts that F6 alone selects the chest and that F3+F6 opens vanilla's debug options without selecting it.
 
 Record the packaged scenario with `:mc262Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
 

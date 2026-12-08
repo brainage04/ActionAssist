@@ -28,6 +28,7 @@ public final class ActionAssistProductionClientGameTest implements FabricClientG
                 throw new AssertionError("Platform scenario failed", PlatformScenario.failure());
             }
         }
+        SelectContainerKeyClientGameTest.run(context);
     }
 
     private static void startRecording(ClientGameTestContext context) {
