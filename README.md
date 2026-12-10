@@ -1,6 +1,6 @@
 # Action Assist
 
-Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26.2 with two hands-off macros built for ATM10 To the Sky, a pebble macro and a crop macro. It replaces the external `atm10tts-autoclicker` with in-game controls, so use automation only where the world or server rules allow it.
+Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26.2 with two hands-off macros built for ATM10 To the Sky, a pebble macro and a crop macro. Use automation only where the world or server rules allow it.
 
 ## Features
 
@@ -22,13 +22,15 @@ Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 2
 - G502 `G4` (`Mouse Button 4`) - starts or stops the crop macro
 - `F6` - selects or clears the deposit container you are looking at
 
+Starting one macro while the other runs switches to it.
+
 ## Config
 
 `config/actionassist.properties` is created on the first client launch, and you restart the client after editing it.
 
-- `veinMineKey` - the name of the key mapping the crop macro holds, `key.ftbultimine` by default, and another vein miner works if you use its key mapping name
-- `compactItems` - comma-separated item ids the pebble macro crafts in the 2x2 grid, the Ex Deorum pebbles by default, and an empty value disables compaction
-- `statusMessages` - `true` or `false`
+- `veinMineKey` - the name of the key mapping the crop macro holds, `key.ftbultimine` by default, and another vein miner works if you use its key mapping name, and if no loaded mod registers it, the crop macro runs without it and reports that
+- `compactItems` - comma-separated item ids the pebble macro crafts in the 2x2 grid, the Ex Deorum pebbles by default, and an empty value disables compaction, and an item that does not craft is skipped until the macro restarts
+- `statusMessages` - `true` or `false`, `true` by default
 
 ## Compatibility
 

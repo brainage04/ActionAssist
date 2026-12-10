@@ -10,6 +10,22 @@ plugins {
 group = maven_group
 version = mod_version
 
+// Mirrors ClientGameTestRecorderPlugin, whose display helpers are package-private.
+def recordingHostEntry = providers.environmentVariable("GTR_RECORDING_DISPLAY_FILE")
+        .orElse("/etc/gametest-recording-display")
+        .map { path ->
+            def file = new File(path)
+            if (!file.isFile()) return null
+            def line = file.readLines("UTF-8").collect { it.strip() }.find { it && !it.startsWith("#") }
+            line == null ? null : line.split(/\s+/, 2).toList()
+        }
+def recordingDisplayProvider = providers.gradleProperty("recordingDisplay")
+        .orElse(providers.environmentVariable("GTR_RECORDING_DISPLAY"))
+        .orElse(recordingHostEntry.map { it[0] })
+        .orElse("")
+        .map { it.strip() }
+def expectedRendererProvider = recordingHostEntry.map { it.size() > 1 ? it[1].strip() : "" }.orElse("")
+
 repositories {
     mavenCentral()
 }
@@ -350,6 +366,8 @@ subprojects { targetProject ->
                     rootProject.file("run/clientGameTest/26.2-fabric-production")
             )
             recordingAudioDeviceProjectProperty.convention("MinecraftModConventionsRecordingAudioDevice")
+            recordingDisplay.convention(recordingDisplayProvider)
+            expectedRenderer.convention(expectedRendererProvider)
             runTaskName.convention("${targetProject.path}:runProductionClientGameTest")
             outputs.upToDateWhen { false }
         }
@@ -397,6 +415,8 @@ subprojects { targetProject ->
             projectDirectory.convention(rootProject.layout.projectDirectory)
             runDirectory.fileValue(gameTestRunDir)
             recordingAudioDeviceProjectProperty.convention("MinecraftModConventionsRecordingAudioDevice")
+            recordingDisplay.convention(recordingDisplayProvider)
+            expectedRenderer.convention(expectedRendererProvider)
             runTaskName.convention("${targetProject.path}:runClientGameTest")
             outputs.upToDateWhen { false }
         }
