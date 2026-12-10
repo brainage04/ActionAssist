@@ -1,11 +1,8 @@
 # Development
 
-Use JDK 25 to run Gradle. The build toolchains compile 1.21 targets for Java 21 and 26.x targets for Java 25.
+This page covers only what differs from [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md).
 
-```shell
-./gradlew --no-daemon build
-./gradlew --no-daemon test
-```
+Use JDK 25 to run Gradle. The build toolchains compile 1.21 targets for Java 21 and 26.x targets for Java 25.
 
 All 16 distributable jars are collected in `build/libs`. Per-target outputs remain under `targets/<target>/<loader>/build/libs`.
 
@@ -25,7 +22,7 @@ Run a single target with `:<target><Loader>:runPlatformGameTest`, for example `:
 
 Build and GameTest tasks can share one Gradle invocation. Shared asset downloads and modpack runtime extraction are ordered before the runs that use them. The build workflow runs all client GameTests in one task graph so Gradle checks these producer-consumer dependencies.
 
-Crop setup waits for client-visible, lit farmland before planting, then for all three wheat blocks before aiming and for the centre-wheat crosshair hit before starting the macro. Server task completion is not a block-update acknowledgement; frame catch-up can advance client ticks while those updates are still pending. Each readiness phase has a bounded timeout, not a fixed delay or replant retry.
+Crop setup waits for client-visible, lit farmland before planting, then for all three wheat blocks before aiming and for the centre-wheat crosshair hit before starting the macro. Server task completion is not a block-update acknowledgement. Frame catch-up can advance client ticks while those updates are still pending. Each readiness phase has a bounded timeout, not a fixed delay or replant retry.
 
 The screen-pause check opens the inventory synchronously through vanilla's screen setter, before another end-tick listener can begin a deposit. A queued inventory-key click would not establish that boundary and can be cleared by `KeyMapping.releaseAll` before vanilla handles it. The check requires the actual inventory screen to remain open until the scenario closes it, observes fixture-block uses on the client thread throughout the pause, and rejects every use with a screen open. Server receipt is not evidence of client dispatch: frame catch-up can leave pre-screen packets pending on the integrated server. Closing the inventory must resume client uses.
 
@@ -54,11 +51,11 @@ xvfb-run -a --server-args="-screen 0 1280x720x24" \
 ./gradlew --no-daemon --configure-on-demand :mc1211Neoforge:runClientGameTest
 ```
 
-The stop-key checks finish any in-flight deposit before queuing `G5` or `G4`. Opening the deposit screen calls vanilla `KeyMapping.releaseAll`, which clears queued key clicks; a click queued while the container response is pending is not evidence that the macro received a stop request. The scenario keeps its original stop-assertion ticks, without retrying the key or extending the assertion wait.
+The stop-key checks finish any in-flight deposit before queuing `G5` or `G4`. Opening the deposit screen calls vanilla `KeyMapping.releaseAll`, which clears queued key clicks. A click queued while the container response is pending is not evidence that the macro received a stop request. The scenario keeps its original stop-assertion ticks, without retrying the key or extending the assertion wait.
 
 Crop setup uses client-visible farmland, crop survival, planted crops and the crosshair hit as readiness boundaries instead of fixed tick delays.
 
-It remains recordable with `:mc1211Neoforge:recordClientGameTest`; the extended start wait documented by `GTR_RECORDING_START_WAIT_SECONDS=240` accommodates first-run model loading.
+It remains recordable with `:mc1211Neoforge:recordClientGameTest`. The extended start wait documented by `GTR_RECORDING_START_WAIT_SECONDS=240` accommodates first-run model loading.
 
 Launch a specific development client with configuration on demand to avoid initializing unrelated Minecraft toolchains:
 
