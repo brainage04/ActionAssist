@@ -3,5 +3,6 @@
     "utility"
   ],
   "client_side": "required",
-  "server_side": "unsupported"
+  "server_side": "unsupported",
+  "wiki_url": "https://github.com/brainage04/ActionAssist#readme"
 }
