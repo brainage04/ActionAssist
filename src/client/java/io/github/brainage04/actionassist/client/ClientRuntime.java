@@ -96,14 +96,14 @@ public final class ClientRuntime {
     }
 
     /**
-     * Applies {@code updated} at once and saves it. Returns why the save failed, or {@code null}; a file
-     * that failed to load is never overwritten.
+     * Applies {@code updated} at once and saves it. A file that failed to load is never
+     * overwritten.
      */
-    public static String update(MacroSettings updated) {
+    public static SettingsStore.SaveResult update(MacroSettings updated) {
         requireInitialized();
-        String saveError = store.update(updated);
+        SettingsStore.SaveResult result = store.update(updated);
         engine.updateSettings(store.settings());
-        return saveError;
+        return result;
     }
 
     /** Re-reads the file and applies it; on failure the settings in effect stay. */

@@ -22,6 +22,7 @@
   "command.actionassist.config.value": "%s: %s",
   "command.actionassist.config.changed": "%s set to %s",
   "command.actionassist.config.save_failed": "%s set to %s for this session, but %s was not saved: %s",
+  "command.actionassist.config.save_locked": "%s set to %s for this session, but %s failed to load and was left untouched, fix it and run /actionassist config reload",
   "command.actionassist.config.item_present": "%s is already in compact_items",
   "command.actionassist.config.item_absent": "%s is not in compact_items",
   "command.actionassist.config.invalid_item": "Not changed: %s is not an item id like minecraft:clay_ball",

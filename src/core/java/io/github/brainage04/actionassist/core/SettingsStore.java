@@ -7,8 +7,17 @@ import java.util.function.Consumer;
 
 /** The settings in effect and their file. A file that failed to parse is never overwritten. */
 public final class SettingsStore {
-    public static final String LOCKED_MESSAGE =
-            "the file failed to load and was left untouched, fix it and run /actionassist config reload";
+    /** How {@link #update} saved: {@code LOCKED} means a file that failed to load was left untouched. */
+    public enum Status {
+        SAVED,
+        LOCKED,
+        FAILED
+    }
+
+    public record SaveResult(Status status, String error) {
+        static final SaveResult SAVED = new SaveResult(Status.SAVED, null);
+        static final SaveResult LOCKED = new SaveResult(Status.LOCKED, null);
+    }
 
     /** What {@link #reload()} did with the file. */
     public enum Reload {
@@ -38,17 +47,17 @@ public final class SettingsStore {
         return settings;
     }
 
-    /** Applies {@code updated} and saves it. Returns why the save failed, or {@code null}. */
-    public String update(MacroSettings updated) {
+    /** Applies {@code updated} for this session and saves it unless the file is locked. */
+    public SaveResult update(MacroSettings updated) {
         settings = updated;
         if (!fileIntact) {
-            return LOCKED_MESSAGE;
+            return SaveResult.LOCKED;
         }
         try {
             SettingsFile.write(path, updated);
-            return null;
+            return SaveResult.SAVED;
         } catch (IOException exception) {
-            return exception.getMessage();
+            return new SaveResult(Status.FAILED, exception.getMessage());
         }
     }
 

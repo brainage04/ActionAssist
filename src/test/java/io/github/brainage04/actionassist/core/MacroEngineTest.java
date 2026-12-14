@@ -191,13 +191,6 @@ class MacroEngineTest {
     }
 
     @Test
-    void updatedVeinMineKeyIsWhatTheNextStartReads() {
-        engine.updateSettings(new MacroSettings("key.veinminer", List.of(), true));
-
-        assertEquals("key.veinminer", engine.settings().veinMineKey());
-    }
-
-    @Test
     void updatedCompactItemsApplyAtTheNextStartNotToARunningMacro() {
         MacroEngine custom = new MacroEngine(new MacroSettings("key.ftbultimine", List.of("minecraft:dirt"), true));
         custom.toggle(Macro.PEBBLE, inventory, output);

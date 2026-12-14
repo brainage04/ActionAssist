@@ -119,17 +119,24 @@ public final class ConfigCommand {
 
     private static <S> int change(
             CommandContext<S> context, BiConsumer<S, Component> reply, String setting, MacroSettings updated) {
-        String saveError = ClientRuntime.update(updated);
+        SettingsStore.SaveResult result = ClientRuntime.update(updated);
         reply.accept(
                 context.getSource(),
-                saveError == null
-                        ? Component.translatable("command.actionassist.config.changed", setting, display(setting))
-                        : Component.translatable(
-                                "command.actionassist.config.save_failed",
-                                setting,
-                                display(setting),
-                                SettingsFile.FILE_NAME,
-                                saveError));
+                switch (result.status()) {
+                    case SAVED -> Component.translatable(
+                            "command.actionassist.config.changed", setting, display(setting));
+                    case LOCKED -> Component.translatable(
+                            "command.actionassist.config.save_locked",
+                            setting,
+                            display(setting),
+                            SettingsFile.FILE_NAME);
+                    case FAILED -> Component.translatable(
+                            "command.actionassist.config.save_failed",
+                            setting,
+                            display(setting),
+                            SettingsFile.FILE_NAME,
+                            result.error());
+                });
         return 1;
     }
 

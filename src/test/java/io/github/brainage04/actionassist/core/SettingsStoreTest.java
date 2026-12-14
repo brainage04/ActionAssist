@@ -1,7 +1,6 @@
 package io.github.brainage04.actionassist.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
@@ -18,7 +17,7 @@ class SettingsStoreTest {
     void updateAppliesAndSaves(@TempDir Path configDirectory) throws IOException {
         SettingsStore store = SettingsStore.open(configDirectory, warning -> {});
 
-        assertNull(store.update(CUSTOM));
+        assertEquals(SettingsStore.Status.SAVED, store.update(CUSTOM).status());
 
         assertEquals(CUSTOM, store.settings());
         assertEquals(CUSTOM, SettingsFile.read(store.path()));
@@ -29,7 +28,7 @@ class SettingsStoreTest {
         Files.writeString(SettingsFile.path(configDirectory), "{broken");
         SettingsStore store = SettingsStore.open(configDirectory, warning -> {});
 
-        assertEquals(SettingsStore.LOCKED_MESSAGE, store.update(CUSTOM));
+        assertEquals(SettingsStore.Status.LOCKED, store.update(CUSTOM).status());
 
         assertEquals(CUSTOM, store.settings());
         assertEquals("{broken", Files.readString(store.path()));
@@ -44,7 +43,7 @@ class SettingsStoreTest {
         assertThrows(IOException.class, store::reload);
 
         assertEquals(CUSTOM, store.settings());
-        assertEquals(SettingsStore.LOCKED_MESSAGE, store.update(MacroSettings.defaults()));
+        assertEquals(SettingsStore.Status.LOCKED, store.update(MacroSettings.defaults()).status());
         assertEquals("{broken", Files.readString(store.path()));
     }
 
@@ -57,7 +56,7 @@ class SettingsStoreTest {
         assertEquals(SettingsStore.Reload.READ, store.reload());
 
         assertEquals(false, store.settings().statusMessages());
-        assertNull(store.update(CUSTOM));
+        assertEquals(SettingsStore.Status.SAVED, store.update(CUSTOM).status());
         assertEquals(CUSTOM, SettingsFile.read(store.path()));
     }
 
@@ -72,6 +71,6 @@ class SettingsStoreTest {
 
         assertEquals(MacroSettings.defaults(), store.settings());
         assertEquals(MacroSettings.defaults(), SettingsFile.read(store.path()));
-        assertNull(store.update(CUSTOM));
+        assertEquals(SettingsStore.Status.SAVED, store.update(CUSTOM).status());
     }
 }

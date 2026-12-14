@@ -30,7 +30,7 @@ Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 2
 - `/actionassist config compact_items clear` - disables compaction
 - `/actionassist config status_messages [status]` - shows whether status messages are on
 - `/actionassist config status_messages <enable|disable|toggle>` - turns action-bar status messages on or off
-- `/actionassist config reload` - re-reads `config/actionassist.json`
+- `/actionassist config reload` - re-reads `config/actionassist.json`, and recreates it with defaults if it was deleted
 
 Starting one macro while the other runs switches to it.
 

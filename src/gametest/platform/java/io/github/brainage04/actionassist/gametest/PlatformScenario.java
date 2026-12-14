@@ -2,6 +2,7 @@ package io.github.brainage04.actionassist.gametest;
 
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.client.ClientRuntime;
 import io.github.brainage04.actionassist.client.ConfigCommand;
@@ -28,6 +29,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -78,6 +80,8 @@ public final class PlatformScenario {
     private static final int MIN_CROP_TICKS = 400;
     private static final int PAUSE_AT_TICK = 200;
     private static final int PHASE_TIMEOUT_TICKS = 4_800;
+    /** Ticks between key-switch steps, enough for a queued key click to reach the macro and take effect. */
+    private static final int KEY_SWITCH_STEP_TICKS = 6;
     private static final int BOOT_TIMEOUT_TICKS = 2_400;
 
     private static volatile boolean active;
@@ -278,20 +282,38 @@ public final class PlatformScenario {
             case RUN_CROP -> runCrop(minecraft);
             case FINISH -> finish(minecraft);
             case PREPARE_SHUTDOWN -> prepareShutdown(minecraft);
+            case KEY_SWITCH -> keySwitch(minecraft);
             case CHECK_SHUTDOWN -> checkShutdown(minecraft);
             default -> throw new IllegalStateException("Unexpected phase " + phase);
         }
     }
 
+    private static final String OTHER_VEIN_KEY = "key.advancements";
+    private static final CommandDispatcher<Object> CONFIG_COMMANDS = new CommandDispatcher<>();
+    private static final List<Component> configReplies = new ArrayList<>();
+
+    static {
+        CONFIG_COMMANDS.register(ConfigCommand.<Object>create((source, message) -> configReplies.add(message)));
+    }
+
+    private static int runConfig(String arguments) throws CommandSyntaxException {
+        configReplies.clear();
+        return CONFIG_COMMANDS.execute("actionassist config " + arguments, new Object());
+    }
+
+    private static boolean replied(String translationKey) {
+        return configReplies.stream().anyMatch(reply ->
+                reply.getContents() instanceof TranslatableContents translatable
+                        && translatable.getKey().equals(translationKey));
+    }
+
     private static void configCommands() throws Exception {
-        CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
-        List<Component> replies = new ArrayList<>();
-        dispatcher.register(ConfigCommand.<Object>create((source, message) -> replies.add(message)));
         Path file = ClientRuntime.settingsFile();
         String original = Files.readString(file);
         MacroSettings before = ClientRuntime.settings();
 
-        dispatcher.execute("actionassist config status_messages toggle", new Object());
+        runConfig("status_messages toggle");
+        check(replied("command.actionassist.config.changed"), "Expected the toggle to report the change");
         check(ClientRuntime.settings().statusMessages() == !before.statusMessages(),
                 "Expected /actionassist config status_messages toggle to apply at once");
         check(JsonParser.parseString(Files.readString(file)).getAsJsonObject()
@@ -299,21 +321,69 @@ public final class PlatformScenario {
                 "Expected the toggle to be saved to " + file);
 
         Files.writeString(file, original);
-        dispatcher.execute("actionassist config reload", new Object());
+        check(runConfig("reload") == 1, "Expected reload of the restored file to succeed");
+        check(replied("command.actionassist.config.reloaded"), "Expected reload to report success");
         check(ClientRuntime.settings().equals(before), "Expected reload to restore the settings in the file");
 
         Files.writeString(file, "{broken");
-        check(dispatcher.execute("actionassist config reload", new Object()) == 0,
-                "Expected reload of a broken file to fail");
+        check(runConfig("reload") == 0, "Expected reload of a broken file to fail");
+        check(replied("command.actionassist.config.reload_failed"), "Expected reload to report the failure");
         check(ClientRuntime.settings().equals(before), "Expected a failed reload to keep the settings");
-        dispatcher.execute("actionassist config status_messages toggle", new Object());
+        runConfig("status_messages toggle");
+        check(replied("command.actionassist.config.save_locked"), "Expected the toggle to report the locked file");
         check("{broken".equals(Files.readString(file)), "Expected a broken config file never to be overwritten");
 
         Files.writeString(file, original);
-        dispatcher.execute("actionassist config reload", new Object());
+        check(runConfig("reload") == 1, "Expected reload of the fixed file to succeed");
         check(ClientRuntime.settings().equals(before), "Expected reload of the fixed file to restore the settings");
-        check(!replies.isEmpty(), "Expected the config commands to reply");
+
+        Files.delete(file);
+        check(runConfig("reload") == 1, "Expected reload of a deleted file to succeed");
+        check(replied("command.actionassist.config.recreated"), "Expected reload to report the recreated file");
+        check(Files.exists(file), "Expected reload to recreate the deleted file");
+        Files.writeString(file, original);
+        runConfig("reload");
+        check(ClientRuntime.settings().equals(before), "Expected the fixture settings back after the config checks");
         enter(Phase.SELECT_CONTAINER, "Selecting the deposit chest");
+    }
+
+    private static KeyMapping mapping(Minecraft minecraft, String name) {
+        for (KeyMapping candidate : minecraft.options.keyMappings) {
+            if (candidate.getName().equals(name)) {
+                return candidate;
+            }
+        }
+        throw new AssertionError("Expected a key mapping named " + name);
+    }
+
+    /** A new vein_mine_key reaches the next macro start, and the key held before it is released. */
+    private static void keySwitch(Minecraft minecraft) throws Exception {
+        KeyMapping fixtureKey = minecraft.options.keyPlayerList;
+        KeyMapping otherKey = mapping(minecraft, OTHER_VEIN_KEY);
+        MacroEngine engine = ClientRuntime.engine();
+        if (phaseTicks == 2) {
+            check(engine.activeMacro() == Macro.CROP && fixtureKey.isDown(), "Expected the running crop macro to hold the fixture key");
+            runConfig("vein_mine_key " + OTHER_VEIN_KEY);
+            check(fixtureKey.isDown(), "Expected a running crop macro to keep the key it started with");
+            click(minecraft, PEBBLE_KEY);
+        } else if (phaseTicks == 2 + KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == Macro.PEBBLE, "Expected the pebble key to switch from the crop macro");
+            check(!fixtureKey.isDown(), "Expected switching macros after a key change to release the old vein key");
+            click(minecraft, CROP_KEY);
+        } else if (phaseTicks == 2 + 2 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == Macro.CROP, "Expected the crop key to switch from the pebble macro");
+            check(otherKey.isDown() && !fixtureKey.isDown(), "Expected the crop macro to hold the new vein key");
+            runConfig("vein_mine_key " + fixtureKey.getName());
+            click(minecraft, CROP_KEY);
+        } else if (phaseTicks == 2 + 3 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == null, "Expected the crop key to stop the macro");
+            check(!otherKey.isDown() && !fixtureKey.isDown(), "Expected stopping to release the key the macro held");
+            click(minecraft, CROP_KEY);
+        } else if (phaseTicks == 2 + 4 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == Macro.CROP, "Expected the crop macro to restart");
+            check(fixtureKey.isDown() && !otherKey.isDown(), "Expected the restarted crop macro to hold the fixture key");
+            enter(Phase.CHECK_SHUTDOWN, "Checking runtime and loader shutdown input release");
+        }
     }
 
     private static void selectContainer(Minecraft minecraft) {
@@ -597,7 +667,7 @@ public final class PlatformScenario {
             }
         }
         click(minecraft, CROP_KEY);
-        enter(Phase.CHECK_SHUTDOWN, "Checking runtime and loader shutdown input release");
+        enter(Phase.KEY_SWITCH, "Switching the vein-mining key between macro starts");
     }
 
     private static void checkShutdown(Minecraft minecraft) throws IOException {
@@ -938,6 +1008,7 @@ public final class PlatformScenario {
         RUN_CROP,
         FINISH,
         PREPARE_SHUTDOWN,
+        KEY_SWITCH,
         CHECK_SHUTDOWN
     }
 
