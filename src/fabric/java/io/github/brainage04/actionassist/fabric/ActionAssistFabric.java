@@ -2,10 +2,13 @@ package io.github.brainage04.actionassist.fabric;
 
 import io.github.brainage04.actionassist.client.ActionAssistKeys;
 import io.github.brainage04.actionassist.client.ClientRuntime;
+import io.github.brainage04.actionassist.client.ConfigCommand;
 import io.github.brainage04.actionassist.client.KeyMappingFactory;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -20,6 +23,9 @@ public final class ActionAssistFabric implements ClientModInitializer {
         register(keys.selectContainer());
 
         ClientRuntime.initialize(FabricLoader.getInstance().getConfigDir(), keys);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(ConfigCommand.<FabricClientCommandSource>create(
+                        FabricClientCommandSource::sendFeedback)));
         ClientTickEvents.END_CLIENT_TICK.register(ClientRuntime::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ClientRuntime.shutdown());
     }

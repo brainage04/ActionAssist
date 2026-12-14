@@ -10,7 +10,7 @@ All 16 distributable jars are collected in `build/libs`. Per-target outputs rema
 ./gradlew --no-daemon test
 ```
 
-The loader-independent unit contracts cover the macro state machine (click rates, sneak taps, hotbar clearing, compaction clicks, deposits and their failure stops) and the settings file.
+The loader-independent unit contracts cover the macro state machine (click rates, sneak taps, hotbar clearing, compaction clicks, deposits and their failure stops) and the JSON settings file.
 
 ## Platform GameTest (every version and loader)
 

@@ -191,6 +191,31 @@ class MacroEngineTest {
     }
 
     @Test
+    void updatedCompactItemsApplyAtTheNextStartNotToARunningMacro() {
+        MacroEngine custom = new MacroEngine(new MacroSettings("key.ftbultimine", List.of("minecraft:dirt"), true));
+        custom.toggle(Macro.PEBBLE, inventory, output);
+        fillStorageExcept(2, 9, "minecraft:cobblestone", 64);
+        inventory.set(9, "minecraft:dirt", 64);
+
+        custom.updateSettings(new MacroSettings("key.ftbultimine", List.of(), true));
+        custom.tick(true, false, false, inventory, output);
+
+        assertEquals(13, output.clicks.size());
+
+        custom.toggle(Macro.PEBBLE, inventory, output);
+        for (int slot = 0; slot < InventoryView.SIZE; slot++) {
+            inventory.clear(slot);
+        }
+        custom.toggle(Macro.PEBBLE, inventory, output);
+        fillStorageExcept(2, 9, "minecraft:cobblestone", 64);
+        inventory.set(9, "minecraft:dirt", 64);
+        output.clicks.clear();
+        custom.tick(true, false, false, inventory, output);
+
+        assertTrue(output.clicks.isEmpty());
+    }
+
+    @Test
     void depositOpensTheSelectedContainerMovesUnreservedItemsAndResumes() {
         output.depositContainer = true;
         inventory.set(35, TOOL, 1);

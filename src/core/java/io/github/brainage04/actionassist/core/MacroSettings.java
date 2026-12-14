@@ -20,15 +20,15 @@ public record MacroSettings(String veinMineKey, List<String> compactItems, boole
             "exdeorum:tuff_pebble");
 
     public MacroSettings {
-        Objects.requireNonNull(veinMineKey, "veinMineKey");
+        Objects.requireNonNull(veinMineKey, "vein_mine_key");
         if (veinMineKey.isBlank()) {
-            throw new IllegalArgumentException("veinMineKey must not be blank");
+            throw new IllegalArgumentException("vein_mine_key must not be blank");
         }
         compactItems = List.copyOf(compactItems);
         for (String item : compactItems) {
             int separator = item.indexOf(':');
             if (separator <= 0 || separator == item.length() - 1 || item.indexOf(':', separator + 1) >= 0) {
-                throw new IllegalArgumentException("compactItems entry '" + item + "' is not a namespaced item id");
+                throw new IllegalArgumentException("compact_items entry '" + item + "' is not a namespaced item id");
             }
         }
     }

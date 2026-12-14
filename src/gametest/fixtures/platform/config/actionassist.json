@@ -1,0 +1,12 @@
+{
+  "vein_mine_key": "key.playerlist",
+  "compact_items": [
+    "minecraft:clay_ball",
+    "minecraft:snowball",
+    "minecraft:quartz",
+    "minecraft:amethyst_shard",
+    "minecraft:honeycomb",
+    "minecraft:stick"
+  ],
+  "status_messages": true
+}

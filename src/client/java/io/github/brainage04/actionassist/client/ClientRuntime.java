@@ -5,6 +5,8 @@ import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
 import io.github.brainage04.actionassist.core.MacroSettings;
 import io.github.brainage04.actionassist.core.SettingsFile;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -18,6 +20,8 @@ public final class ClientRuntime {
     private static ClientInventoryView inventory;
     private static StatusMessages statusMessages;
     private static boolean wasConnected;
+    private static Path settingsPath;
+    private static boolean settingsFileIntact;
 
     private ClientRuntime() {
     }
@@ -26,16 +30,21 @@ public final class ClientRuntime {
         if (engine != null) {
             throw new IllegalStateException("Action Assist is already initialized");
         }
-        MacroSettings settings = SettingsFile.load(
+        SettingsFile.Loaded loaded = SettingsFile.load(
                 configDirectory,
                 warning -> ActionAssist.LOGGER.warn("{}", warning)
         );
+        MacroSettings settings = loaded.settings();
+        settingsPath = SettingsFile.path(configDirectory);
+        settingsFileIntact = loaded.fileIntact();
         engine = new MacroEngine(settings);
         keys = registeredKeys;
         ActionAssist.LOGGER.info(
-                "Loaded {}: veinMineKey={}, compactItems={}",
+                "Loaded {}: {}={}, {}={}",
                 SettingsFile.FILE_NAME,
+                SettingsFile.VEIN_MINE_KEY,
                 settings.veinMineKey(),
+                SettingsFile.COMPACT_ITEMS,
                 settings.compactItems()
         );
     }
@@ -43,7 +52,7 @@ public final class ClientRuntime {
     public static void tick(Minecraft minecraft) {
         requireInitialized();
         if (output == null) {
-            statusMessages = new StatusMessages(minecraft, engine.settings().statusMessages());
+            statusMessages = new StatusMessages(minecraft, () -> engine.settings().statusMessages());
             output = new MinecraftMacroOutput(minecraft, engine.settings().veinMineKey(), statusMessages);
             inventory = new ClientInventoryView(minecraft);
         }
@@ -80,6 +89,44 @@ public final class ClientRuntime {
         return output == null ? null : output.depositContainer();
     }
 
+    /** The settings in effect; the next macro start and every status message read them. */
+    public static MacroSettings settings() {
+        requireInitialized();
+        return engine.settings();
+    }
+
+    /**
+     * Applies {@code updated} at once and saves it. Returns why the save failed, or {@code null}; a file
+     * that failed to load is never overwritten.
+     */
+    public static String update(MacroSettings updated) {
+        requireInitialized();
+        engine.updateSettings(updated);
+        if (!settingsFileIntact) {
+            return "the file failed to load and was left untouched, fix it and run /actionassist config reload";
+        }
+        try {
+            SettingsFile.write(settingsPath, updated);
+            return null;
+        } catch (IOException exception) {
+            return exception.getMessage();
+        }
+    }
+
+    /** Re-reads the file; on failure the settings in effect stay and the file is not overwritten. */
+    public static void reload() throws IOException {
+        requireInitialized();
+        MacroSettings reloaded;
+        try {
+            reloaded = SettingsFile.read(settingsPath);
+        } catch (IOException exception) {
+            settingsFileIntact = Files.notExists(settingsPath);
+            throw exception;
+        }
+        settingsFileIntact = true;
+        engine.updateSettings(reloaded);
+    }
+
     private static void consumeControls(Minecraft minecraft, boolean connected) {
         while (keys.pebbleMacro().consumeClick()) {
             if (connected) {
@@ -99,6 +146,9 @@ public final class ClientRuntime {
     }
 
     private static void toggle(Macro macro) {
+        if (engine.activeMacro() != macro) {
+            output.useVeinMineKey(engine.settings().veinMineKey());
+        }
         engine.toggle(macro, inventory, output);
         if (engine.activeMacro() == Macro.CROP && output.veinMineKey() == null) {
             statusMessages.show("message.actionassist.vein_key_missing", output.veinMineKeyName());

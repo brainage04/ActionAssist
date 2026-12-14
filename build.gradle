@@ -41,6 +41,8 @@ sourceSets {
 }
 
 dependencies {
+    compileOnly "com.google.code.gson:gson:2.11.0"
+    testImplementation "com.google.code.gson:gson:2.11.0"
     testImplementation platform("org.junit:junit-bom:5.13.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -337,7 +339,7 @@ subprojects { targetProject ->
         into platformRunDir
         preserve {
             include "**"
-            exclude "saves/actionassist-platform/**", "config/actionassist.properties", "options.txt", "actionassist-platform-report.properties"
+            exclude "saves/actionassist-platform/**", "config/actionassist.json", "options.txt", "actionassist-platform-report.properties"
         }
     }
     tasks.matching { it.name == "runPlatformGameTest" }.configureEach {

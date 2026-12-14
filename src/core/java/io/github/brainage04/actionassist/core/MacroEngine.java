@@ -40,8 +40,8 @@ public final class MacroEngine {
     static final int QUICK_CRAFT_END_EVEN_SPLIT = 2;
     private static final int COMPACT_INPUTS = 4;
 
-    private final MacroSettings settings;
-    private final Set<String> compactItems;
+    private MacroSettings settings;
+    private Set<String> compactItems;
     private final Set<String> uncompactable = new HashSet<>();
     private final Map<String, Integer> compactedTotals = new HashMap<>();
     private final boolean[] reserved = new boolean[InventoryView.SIZE];
@@ -85,6 +85,7 @@ public final class MacroEngine {
             output.status(Status.NOT_ENOUGH_SPACE, requested);
             return;
         }
+        compactItems = Set.copyOf(settings.compactItems());
         uncompactable.clear();
         compactedTotals.clear();
         sneakTapDown = false;
@@ -399,6 +400,11 @@ public final class MacroEngine {
                         || phase == Phase.DEPOSIT_OPEN
                         || phase == Phase.DEPOSIT_TRANSFER
                         || phase == Phase.DEPOSIT_VERIFY);
+    }
+
+    /** Replaces the settings; a running macro keeps the compact items it started with. */
+    public void updateSettings(MacroSettings updated) {
+        settings = Objects.requireNonNull(updated, "updated");
     }
 
     public MacroSettings settings() {

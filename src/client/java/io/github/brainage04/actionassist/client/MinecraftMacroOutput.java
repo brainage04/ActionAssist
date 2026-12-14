@@ -23,7 +23,7 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     private static final int[] CLICK_KIND_ORDINALS = {0, 1, 5};
 
     private final Minecraft minecraft;
-    private final String veinMineKeyName;
+    private String veinMineKeyName;
     private final StatusMessages statusMessages;
 
     private boolean sneakPressed;
@@ -165,6 +165,17 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
             }
         }
         return veinMineKey;
+    }
+
+    /** Switches the vein-mining key for the next macro, releasing the previous one if it is held. */
+    void useVeinMineKey(String name) {
+        if (name.equals(veinMineKeyName)) {
+            return;
+        }
+        setVeinKey(false);
+        veinMineKeyName = name;
+        veinMineKey = null;
+        veinMineKeyResolved = false;
     }
 
     String veinMineKeyName() {
