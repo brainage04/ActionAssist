@@ -41,7 +41,7 @@ public final class MacroEngine {
     private static final int COMPACT_INPUTS = 4;
 
     private MacroSettings settings;
-    private Set<String> compactItems;
+    private Set<String> compactItems = Set.of();
     private final Set<String> uncompactable = new HashSet<>();
     private final Map<String, Integer> compactedTotals = new HashMap<>();
     private final boolean[] reserved = new boolean[InventoryView.SIZE];
@@ -56,7 +56,6 @@ public final class MacroEngine {
 
     public MacroEngine(MacroSettings settings) {
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.compactItems = Set.copyOf(settings.compactItems());
     }
 
     /**

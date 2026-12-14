@@ -31,9 +31,9 @@ class SettingsFileTest {
                 JsonParser.parseString(Files.readString(configDirectory.resolve(SettingsFile.FILE_NAME)))
                         .getAsJsonObject();
         assertEquals("key.ftbultimine", written.get("vein_mine_key").getAsString());
-        assertEquals(
-                MacroSettings.DEFAULT_COMPACT_ITEMS.size(), written.getAsJsonArray("compact_items").size());
-        assertEquals("exdeorum:stone_pebble", written.getAsJsonArray("compact_items").get(0).getAsString());
+        List<String> writtenItems = new ArrayList<>();
+        written.getAsJsonArray("compact_items").forEach(item -> writtenItems.add(item.getAsString()));
+        assertEquals(MacroSettings.DEFAULT_COMPACT_ITEMS, writtenItems);
         assertTrue(written.get("status_messages").getAsBoolean());
         assertEquals(MacroSettings.defaults(), SettingsFile.load(configDirectory, warnings::add).settings());
         assertTrue(warnings.isEmpty());

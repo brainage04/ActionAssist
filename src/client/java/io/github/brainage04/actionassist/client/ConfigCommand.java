@@ -9,12 +9,14 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.core.MacroSettings;
 import io.github.brainage04.actionassist.core.SettingsFile;
+import io.github.brainage04.actionassist.core.SettingsStore;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +27,7 @@ public final class ConfigCommand {
     private static final String STATUS = "status";
     private static final String KEY_ARGUMENT = "key";
     private static final String ITEM_ARGUMENT = "item";
+    private static final Pattern ITEM_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
     private ConfigCommand() {
     }
@@ -139,16 +142,15 @@ public final class ConfigCommand {
                     Component.translatable("command.actionassist.config.item_present", item));
             return 0;
         }
-        List<String> updated = new ArrayList<>(items);
-        updated.add(item);
-        try {
-            return change(context, reply, SettingsFile.COMPACT_ITEMS, withCompactItems(updated));
-        } catch (IllegalArgumentException invalid) {
+        if (!ITEM_ID.matcher(item).matches()) {
             reply.accept(
                     context.getSource(),
-                    Component.translatable("command.actionassist.config.invalid", invalid.getMessage()));
+                    Component.translatable("command.actionassist.config.invalid_item", item));
             return 0;
         }
+        List<String> updated = new ArrayList<>(items);
+        updated.add(item);
+        return change(context, reply, SettingsFile.COMPACT_ITEMS, withCompactItems(updated));
     }
 
     private static <S> int removeItem(CommandContext<S> context, BiConsumer<S, Component> reply, String raw) {
@@ -164,8 +166,9 @@ public final class ConfigCommand {
     }
 
     private static <S> int reload(CommandContext<S> context, BiConsumer<S, Component> reply) {
+        SettingsStore.Reload result;
         try {
-            ClientRuntime.reload();
+            result = ClientRuntime.reload();
         } catch (IOException exception) {
             reply.accept(
                     context.getSource(),
@@ -177,7 +180,11 @@ public final class ConfigCommand {
         }
         reply.accept(
                 context.getSource(),
-                Component.translatable("command.actionassist.config.reloaded", SettingsFile.FILE_NAME));
+                Component.translatable(
+                        result == SettingsStore.Reload.READ
+                                ? "command.actionassist.config.reloaded"
+                                : "command.actionassist.config.recreated",
+                        SettingsFile.FILE_NAME));
         return showAll(context, reply);
     }
 

@@ -1,10 +1,15 @@
 package io.github.brainage04.actionassist.gametest;
 
+import com.google.gson.JsonParser;
+import com.mojang.brigadier.CommandDispatcher;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.client.ClientRuntime;
+import io.github.brainage04.actionassist.client.ConfigCommand;
 import io.github.brainage04.actionassist.client.ScreenAccess;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
+import io.github.brainage04.actionassist.core.MacroSettings;
+import io.github.brainage04.actionassist.core.SettingsFile;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
@@ -253,7 +258,7 @@ public final class PlatformScenario {
                     && !ScreenAccess.isScreenOpen(minecraft)) {
                 ActionAssist.LOGGER.info("[Platform GameTest] World ready on {}", target());
                 submitPebbleSetup(minecraft);
-                enter(Phase.SELECT_CONTAINER, "Selecting the deposit chest");
+                enter(Phase.CONFIG_COMMANDS, "Running the config commands");
             }
             return;
         }
@@ -262,6 +267,7 @@ public final class PlatformScenario {
         }
         phaseTicks++;
         switch (phase) {
+            case CONFIG_COMMANDS -> configCommands();
             case SELECT_CONTAINER -> selectContainer(minecraft);
             case START_PEBBLE -> startPebble(minecraft);
             case RUN_PEBBLE -> runPebble(minecraft);
@@ -275,6 +281,39 @@ public final class PlatformScenario {
             case CHECK_SHUTDOWN -> checkShutdown(minecraft);
             default -> throw new IllegalStateException("Unexpected phase " + phase);
         }
+    }
+
+    private static void configCommands() throws Exception {
+        CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
+        List<Component> replies = new ArrayList<>();
+        dispatcher.register(ConfigCommand.<Object>create((source, message) -> replies.add(message)));
+        Path file = ClientRuntime.settingsFile();
+        String original = Files.readString(file);
+        MacroSettings before = ClientRuntime.settings();
+
+        dispatcher.execute("actionassist config status_messages toggle", new Object());
+        check(ClientRuntime.settings().statusMessages() == !before.statusMessages(),
+                "Expected /actionassist config status_messages toggle to apply at once");
+        check(JsonParser.parseString(Files.readString(file)).getAsJsonObject()
+                        .get(SettingsFile.STATUS_MESSAGES).getAsBoolean() == !before.statusMessages(),
+                "Expected the toggle to be saved to " + file);
+
+        Files.writeString(file, original);
+        dispatcher.execute("actionassist config reload", new Object());
+        check(ClientRuntime.settings().equals(before), "Expected reload to restore the settings in the file");
+
+        Files.writeString(file, "{broken");
+        check(dispatcher.execute("actionassist config reload", new Object()) == 0,
+                "Expected reload of a broken file to fail");
+        check(ClientRuntime.settings().equals(before), "Expected a failed reload to keep the settings");
+        dispatcher.execute("actionassist config status_messages toggle", new Object());
+        check("{broken".equals(Files.readString(file)), "Expected a broken config file never to be overwritten");
+
+        Files.writeString(file, original);
+        dispatcher.execute("actionassist config reload", new Object());
+        check(ClientRuntime.settings().equals(before), "Expected reload of the fixed file to restore the settings");
+        check(!replies.isEmpty(), "Expected the config commands to reply");
+        enter(Phase.SELECT_CONTAINER, "Selecting the deposit chest");
     }
 
     private static void selectContainer(Minecraft minecraft) {
@@ -888,6 +927,7 @@ public final class PlatformScenario {
 
     private enum Phase {
         BOOT,
+        CONFIG_COMMANDS,
         SELECT_CONTAINER,
         START_PEBBLE,
         RUN_PEBBLE,

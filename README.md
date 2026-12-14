@@ -30,13 +30,13 @@ Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 2
 - `/actionassist config compact_items clear` - disables compaction
 - `/actionassist config status_messages [status]` - shows whether status messages are on
 - `/actionassist config status_messages <enable|disable|toggle>` - turns action-bar status messages on or off
-- `/actionassist config reload` - re-reads `config/actionassist.json`, and keeps the current settings if the file is invalid
+- `/actionassist config reload` - re-reads `config/actionassist.json`
 
 Starting one macro while the other runs switches to it.
 
 ## Config
 
-`config/actionassist.json` is created on the first client launch. Edits apply with `/actionassist config reload`, and a macro already running keeps the key and items it started with.
+`config/actionassist.json` is created on the first client launch. Edits apply with `/actionassist config reload`, which keeps the current settings if the file is invalid, and a macro already running keeps the key and items it started with.
 
 - `vein_mine_key` - the name of the key mapping the crop macro holds, `key.ftbultimine` by default, and another vein miner works if you use its key mapping name, and if no loaded mod registers it, the crop macro runs without it and reports that
 - `compact_items` - JSON array of item ids the pebble macro crafts in the 2x2 grid, the Ex Deorum pebbles by default, and an empty array disables compaction, and an item that does not craft is skipped until the macro restarts

@@ -22,6 +22,8 @@ xvfb-run -a --server-args="-screen 0 1280x720x24" \
 ./gradlew --no-daemon platformGameTest
 ```
 
+The fixture `config/actionassist.json` lists vanilla items as pebbles and the player-list key as the vein-mining key, because that key has no gameplay effect while held.
+
 Run a single target with `:<target><Loader>:runPlatformGameTest`, for example `:mc1211Fabric:runPlatformGameTest`. Reports are written to `run/platformGameTest/<version>-<loader>/actionassist-platform-report.properties`.
 
 Build and GameTest tasks can share one Gradle invocation. Shared asset downloads and modpack runtime extraction are ordered before the runs that use them. The build workflow runs all client GameTests in one task graph so Gradle checks these producer-consumer dependencies.

@@ -121,8 +121,13 @@ public final class SettingsFile {
             } catch (IOException unsupportedAtomicMove) {
                 Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
             }
-        } finally {
-            Files.deleteIfExists(temporary);
+        } catch (IOException exception) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanupFailure) {
+                exception.addSuppressed(cleanupFailure);
+            }
+            throw exception;
         }
     }
 }

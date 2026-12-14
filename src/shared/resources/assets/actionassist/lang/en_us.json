@@ -24,7 +24,8 @@
   "command.actionassist.config.save_failed": "%s set to %s for this session, but %s was not saved: %s",
   "command.actionassist.config.item_present": "%s is already in compact_items",
   "command.actionassist.config.item_absent": "%s is not in compact_items",
-  "command.actionassist.config.invalid": "Not changed: %s",
+  "command.actionassist.config.invalid_item": "Not changed: %s is not an item id like minecraft:clay_ball",
+  "command.actionassist.config.recreated": "%s was missing and has been recreated with defaults",
   "command.actionassist.config.reloaded": "Reloaded %s",
   "command.actionassist.config.reload_failed": "Could not reload %s, keeping the current settings: %s"
 }
