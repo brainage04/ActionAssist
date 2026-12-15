@@ -66,7 +66,9 @@ public final class PlatformScenario {
             Items.AMETHYST_BLOCK, Items.AMETHYST_SHARD,
             Items.HONEYCOMB_BLOCK, Items.HONEYCOMB);
     private static final int PEBBLE_RUN = 8;
-    private static final int PEBBLE_TOTAL = PEBBLES.size() * PEBBLE_RUN * 5;
+    static final int PEBBLE_BATCHES = 5;
+    private static final int PEBBLE_BATCH_SIZE = PEBBLES.size() * PEBBLE_RUN;
+    private static final int PEBBLE_TOTAL = PEBBLE_BATCH_SIZE * PEBBLE_BATCHES;
     private static final int PEBBLE_FREE_MAIN_SLOTS = 6;
     private static final int CROP_FREE_SLOTS = MacroEngine.MIN_FREE_SLOTS;
     private static final int MAX_HAND_BLOCKED_TICKS = 12;
@@ -123,6 +125,10 @@ public final class PlatformScenario {
         System.setProperty(TARGET_PROPERTY, target);
         standalone = false;
         active = true;
+    }
+
+    static boolean completedPebbleBatch(int batch) {
+        return pebblesGenerated >= batch * PEBBLE_BATCH_SIZE;
     }
 
     static boolean cropsStarted() {
