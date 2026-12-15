@@ -8,7 +8,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 iconFile="assets/actionassist/icon.png"
-description="Client-side pebble and crop macros with compaction and chest deposits."
+description="Action Assist adds pebble and crop macros for the ATM10 To the Sky modpack."
 authors="brainage04"
 displayURL="https://github.com/brainage04/ActionAssist"
 
