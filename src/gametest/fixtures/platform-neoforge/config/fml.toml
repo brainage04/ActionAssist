@@ -1,0 +1,2 @@
+# GlDebug reads the config during FML's second load (FML 7.0.13, FMLConfig.java:122-126,206).
+earlyWindowControl = false

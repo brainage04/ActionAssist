@@ -330,6 +330,9 @@ subprojects { targetProject ->
     }
     def preparePlatformGameTest = tasks.register("preparePlatformGameTest", Sync) {
         from rootProject.file("src/gametest/fixtures/platform")
+        if (loader == "neoforge" && targetId in ["mc1214", "mc1215"]) {
+            from rootProject.file("src/gametest/fixtures/platform-neoforge")
+        }
         // Each 26.x release asks to back up and file-fix worlds saved by an earlier release, which
         // would stall quick play; 1.21.x opens the 1.21.1 world without asking.
         from rootProject.file("src/gametest/fixtures/platform-world-${unobfuscated ? target.minecraft : "1.21"}")
