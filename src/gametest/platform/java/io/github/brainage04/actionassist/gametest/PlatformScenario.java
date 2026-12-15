@@ -72,6 +72,7 @@ public final class PlatformScenario {
     private static final int MAX_HAND_BLOCKED_TICKS = 12;
     private static final int MIN_CROP_TICKS = 400;
     private static final int PAUSE_AT_TICK = 200;
+    static final int INVENTORY_PAUSE_TICKS = 20;
     private static final int PHASE_TIMEOUT_TICKS = 4_800;
     private static final int BOOT_TIMEOUT_TICKS = 2_400;
 
@@ -122,6 +123,10 @@ public final class PlatformScenario {
         System.setProperty(TARGET_PROPERTY, target);
         standalone = false;
         active = true;
+    }
+
+    static boolean cropsStarted() {
+        return phase.ordinal() >= Phase.PLANT_CROPS.ordinal();
     }
 
     public static boolean finished() {
@@ -494,7 +499,7 @@ public final class PlatformScenario {
             check(!minecraft.options.keyPlayerList.isDown(), "Expected an open screen to release the vein-mining key");
             // Server processing can lag behind these client ticks; measure client dispatch instead.
             clientUsesAtPause = clientUses;
-        } else if (tick == 20) {
+        } else if (tick == INVENTORY_PAUSE_TICKS) {
             check(ScreenAccess.currentScreen(minecraft) instanceof InventoryScreen, "Expected the inventory screen to stay open until closed by the scenario");
             check(!clientUsedWithScreenOpen, "Expected no right-clicks while a screen is open");
             check(engine.activeMacro() == Macro.CROP, "Expected the macro to stay enabled while paused");

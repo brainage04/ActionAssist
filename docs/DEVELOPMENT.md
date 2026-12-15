@@ -30,6 +30,8 @@ Crop setup waits for client-visible, lit farmland before planting, then for all 
 
 The screen-pause check opens the inventory synchronously through vanilla's screen setter, before another end-tick listener can begin a deposit. A queued inventory-key click would not establish that boundary and can be cleared by `KeyMapping.releaseAll` before vanilla handles it. The check requires the actual inventory screen to remain open until the scenario closes it, observes fixture-block uses on the client thread throughout the pause, and rejects every use with a screen open. Server receipt is not evidence of client dispatch: frame catch-up can leave pre-screen packets pending on the integrated server. Closing the inventory must resume client uses.
 
+The Fabric GameTest mod adds a second screen reference to `Minecraft`. Opening the chest must still start a deposit. The client reads `Minecraft.screen` through 26.1.2 and `Gui.screen()` from 26.2 onward.
+
 ## Fabric client GameTests
 
 The Minecraft 26.3 Fabric client GameTest runs the same scenario against development classes and against the packaged jar in Loom's isolated production client:
