@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * vein-mining key held harvests the whole row (as Squat Grow and FTB Ultimine do). Everything the mod
  * itself does, from key handling to inventory clicks, crafting, and chest deposits, runs for real.
  *
- * <p>Minecraft APIs used here are restricted to those with identical signatures from 1.21.1 to 26.2;
+ * <p>Minecraft APIs used here are restricted to those with identical signatures across all targets;
  * version-sensitive operations such as teleporting go through commands.
  */
 public final class PlatformScenario {

@@ -4,7 +4,7 @@ This page covers only what differs from [Building and GameTests](https://github.
 
 Use JDK 25 to run Gradle. The build toolchains compile 1.21 targets for Java 21 and 26.x targets for Java 25.
 
-All 16 distributable jars are collected in `build/libs`. Per-target outputs remain under `targets/<target>/<loader>/build/libs`.
+The build collects all distributable jars in `build/libs`. Per-target outputs remain under `targets/<target>/<loader>/build/libs`.
 
 ```shell
 ./gradlew --no-daemon test
@@ -14,7 +14,7 @@ The loader-independent unit contracts cover the macro state machine (click rates
 
 ## Platform GameTest (every version and loader)
 
-One scenario plays both macros end to end on all 16 targets. It launches each development client straight into a flat fixture world with `--quickPlaySingleplayer`, uses only vanilla blocks and recipes, and stands in for the modded mechanics on the server: sneaking empty-hand right-clicks on dirt yield vanilla "pebbles" in runs of eight (clay balls, snowballs, quartz, amethyst shards, honeycomb, plus flint and sticks that never compact), each crouch grows the wheat, and right-clicking mature wheat with the vein-mining key held harvests the whole row. The macros' own work runs for real: key handling, hotbar clearing, 2x2 crafting, and chest deposits. Each target must select the chest with `F6`, conserve every generated pebble between chest and inventory (counting a block as four), leave reserved slots alone, pause and release its keys while a screen is open, vein-harvest, and deposit. Every target then has to report the same outcome:
+One scenario plays both macros end to end on every target. It launches each development client straight into a flat fixture world with `--quickPlaySingleplayer`, uses only vanilla blocks and recipes, and stands in for the modded mechanics on the server: sneaking empty-hand right-clicks on dirt yield vanilla "pebbles" in runs of eight (clay balls, snowballs, quartz, amethyst shards, honeycomb, plus flint and sticks that never compact), each crouch grows the wheat, and right-clicking mature wheat with the vein-mining key held harvests the whole row. The macros' own work runs for real: key handling, hotbar clearing, 2x2 crafting, and chest deposits. Each target must select the chest with `F6`, conserve every generated pebble between chest and inventory (counting a block as four), leave reserved slots alone, pause and release its keys while a screen is open, vein-harvest, and deposit. Every target then has to report the same outcome:
 
 ```shell
 ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
@@ -32,18 +32,18 @@ The screen-pause check opens the inventory synchronously through vanilla's scree
 
 ## Fabric client GameTests
 
-The Minecraft 26.2 Fabric client GameTest runs the same scenario under Fabric's client GameTest harness, against development classes and against the packaged jar in Loom's isolated production client:
+The Minecraft 26.3 Fabric client GameTest runs the same scenario against development classes and against the packaged jar in Loom's isolated production client:
 
 ```shell
 ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
 xvfb-run -a --server-args="-screen 0 1280x720x24" \
-./gradlew --no-daemon --configure-on-demand :mc262Fabric:runClientGameTest
+./gradlew --no-daemon --configure-on-demand :mc263Fabric:runClientGameTest
 
 ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
-./gradlew --no-daemon --configure-on-demand :mc262Fabric:runProductionClientGameTest
+./gradlew --no-daemon --configure-on-demand :mc263Fabric:runProductionClientGameTest
 ```
 
-Record the packaged scenario with `:mc262Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
+Record the packaged scenario with `:mc263Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
 
 ## ATM10 To the Sky GameTest (real mods)
 
@@ -65,12 +65,12 @@ Launch a specific development client with configuration on demand to avoid initi
 
 ```shell
 ./gradlew --no-daemon --configure-on-demand :mc1211Fabric:runClient
-./gradlew --no-daemon --configure-on-demand :mc262Neoforge:runClient
+./gradlew --no-daemon --configure-on-demand :mc263Neoforge:runClient
 ```
 
 ## Releases
 
-This repo ships one Fabric jar and one NeoForge jar per Minecraft version, 16 jars named `actionassist-<minecraft>-<loader>-<version>.jar` in `build/libs`, which the shared two-jar release workflow cannot publish. Its own `release.yml` builds every target on an annotated `vX.Y.Z` tag, fails if the tag does not match `mod_version` or a target's jar is missing, and attaches all jars to the GitHub release with the tag message as the notes. To release, set `mod_version` in `gradle.properties`, push the commit, then push the tag.
+This repo ships one Fabric jar and one NeoForge jar per Minecraft version. The shared two-jar release workflow cannot publish all 18 jars. The build names them `actionassist-<minecraft>-<loader>-<version>.jar` in `build/libs`. Its own `release.yml` builds every target on an annotated `vX.Y.Z` tag, fails if the tag does not match `mod_version` or a target's jar is missing, and attaches all jars to the GitHub release with the tag message as the notes. To release, set `mod_version` in `gradle.properties`, push the commit, then push the tag.
 
 Modrinth and CurseForge uploads are manual. Upload one Modrinth version per Minecraft version and loader, using the release's tag notes as the changelog. `.modrinth/project.json` holds the Modrinth categories and the client-only side support, and every version is marked `client_side=required` and `server_side=unsupported`.
 

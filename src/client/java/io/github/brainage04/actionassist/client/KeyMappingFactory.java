@@ -5,7 +5,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 
 public final class KeyMappingFactory {
     private static final String LEGACY_CATEGORY = "key.categories.actionassist";
@@ -18,13 +17,13 @@ public final class KeyMappingFactory {
 
     public static ActionAssistKeys create() {
         return new ActionAssistKeys(
-                create("key.actionassist.pebble_macro", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_5),
-                create("key.actionassist.crop_macro", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4),
-                create("key.actionassist.select_container", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6)
+                create("key.actionassist.pebble_macro", InputConstants.getKey("key.mouse.5")),
+                create("key.actionassist.crop_macro", InputConstants.getKey("key.mouse.4")),
+                create("key.actionassist.select_container", InputConstants.getKey("key.keyboard.f6"))
         );
     }
 
-    private static KeyMapping create(String translationKey, InputConstants.Type inputType, int defaultKey) {
+    private static KeyMapping create(final String translationKey, final InputConstants.Key defaultKey) {
         try {
             for (Constructor<?> constructor : KeyMapping.class.getConstructors()) {
                 Class<?>[] parameters = constructor.getParameterTypes();
@@ -46,8 +45,8 @@ public final class KeyMappingFactory {
                 }
                 return (KeyMapping) constructor.newInstance(
                         translationKey,
-                        inputType,
-                        defaultKey,
+                        defaultKey.getType(),
+                        defaultKey.getValue(),
                         category
                 );
             }
