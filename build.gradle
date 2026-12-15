@@ -337,7 +337,8 @@ subprojects { targetProject ->
             exclude "saves/actionassist-platform/**", "config/actionassist.properties", "options.txt", "actionassist-platform-report.properties"
         }
     }
-    tasks.matching { it.name == "runPlatformGameTest" }.configureEach {
+    tasks.matching { it.name == "runPlatformGameTest" }.configureEach { run ->
+        io.github.brainage04.minecraftmodconventions.gradle.production.ClientLaunchEnvironment.useX11(run)
         dependsOn preparePlatformGameTest
         timeout = java.time.Duration.ofMinutes(10)
     }
