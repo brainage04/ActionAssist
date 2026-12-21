@@ -51,7 +51,7 @@ public final class KeyMappingFactory {
                 );
             }
         } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Could not create Action Assist key mapping", exception);
+            throw new IllegalStateException("Could not create ActionAssist key mapping", exception);
         }
         throw new IllegalStateException("Unsupported Minecraft KeyMapping constructor");
     }

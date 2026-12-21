@@ -24,7 +24,7 @@ public final class ClientRuntime {
 
     public static void initialize(Path configDirectory, ActionAssistKeys registeredKeys) {
         if (engine != null) {
-            throw new IllegalStateException("Action Assist is already initialized");
+            throw new IllegalStateException("ActionAssist is already initialized");
         }
         MacroSettings settings = SettingsFile.load(
                 configDirectory,
@@ -128,7 +128,7 @@ public final class ClientRuntime {
 
     private static void requireInitialized() {
         if (engine == null || keys == null) {
-            throw new IllegalStateException("Action Assist has not been initialized");
+            throw new IllegalStateException("ActionAssist has not been initialized");
         }
     }
 }

@@ -46,7 +46,7 @@ public final class ActionAssistFabric implements ClientModInitializer {
                 // Try the API name used by the other mapping generation.
             } catch (ReflectiveOperationException exception) {
                 throw new IllegalStateException(
-                        "Could not register Action Assist key mapping", exception);
+                        "Could not register ActionAssist key mapping", exception);
             }
         }
         throw new IllegalStateException("Fabric key mapping API is unavailable");

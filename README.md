@@ -1,6 +1,6 @@
-# Action Assist
+# ActionAssist
 
-Action Assist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26.3 with two hands-off macros built for ATM10 To the Sky, a pebble macro and a crop macro. Use automation only where the world or server rules allow it.
+ActionAssist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26.3 that adds hands-off pebble and crop macros for ATM10 To the Sky.
 
 ## Features
 
@@ -38,7 +38,7 @@ Starting one macro while the other runs switches to it.
 - Every listed Minecraft version has both a Fabric and a NeoForge artifact, and artifact names include the Minecraft version and loader
 - Do not install the mod on a dedicated server, because it contains client-only automation and input code
 - The macros automate the pack's mechanics and do not add pebble drops, crop growth or vein harvesting themselves
-- The `F6` default can conflict with debug controls, so rebind it under Options > Controls > Key Binds > Action Assist if needed
+- The `F6` default can conflict with debug controls, so rebind it under Options > Controls > Key Binds > ActionAssist if needed
 
 ## Documentation
 
