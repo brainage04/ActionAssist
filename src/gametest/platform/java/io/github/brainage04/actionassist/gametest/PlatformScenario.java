@@ -5,6 +5,8 @@ import io.github.brainage04.actionassist.client.ClientRuntime;
 import io.github.brainage04.actionassist.client.ScreenAccess;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
+import io.github.brainage04.actionassist.core.MacroSettings;
+import io.github.brainage04.actionassist.core.SettingsFile;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
@@ -53,9 +55,9 @@ public final class PlatformScenario {
     public static final String ENABLED_PROPERTY = "actionassist.platformGameTest";
     public static final String TARGET_PROPERTY = "actionassist.platformTarget";
     public static final String REPORT_FILE = "actionassist-platform-report.properties";
-    private static final String PEBBLE_KEY = "key.actionassist.pebble_macro";
-    private static final String CROP_KEY = "key.actionassist.crop_macro";
-    private static final String SELECT_KEY = "key.actionassist.select_container";
+    static final String PEBBLE_KEY = "key.actionassist.pebble_macro";
+    static final String CROP_KEY = "key.actionassist.crop_macro";
+    static final String SELECT_KEY = "key.actionassist.select_container";
     /** Pebble stand-ins in runs of {@link #PEBBLE_RUN}; sticks are configured but have no 2x2 recipe. */
     private static final List<Item> PEBBLES = List.of(
             Items.CLAY_BALL, Items.SNOWBALL, Items.STICK, Items.QUARTZ, Items.FLINT, Items.AMETHYST_SHARD, Items.HONEYCOMB);
@@ -71,11 +73,14 @@ public final class PlatformScenario {
     private static final int PEBBLE_TOTAL = PEBBLE_BATCH_SIZE * PEBBLE_BATCHES;
     private static final int PEBBLE_FREE_MAIN_SLOTS = 6;
     private static final int CROP_FREE_SLOTS = MacroEngine.MIN_FREE_SLOTS;
-    private static final int MAX_HAND_BLOCKED_TICKS = 12;
+    static final int MAX_HAND_BLOCKED_TICKS = 12;
     private static final int MIN_CROP_TICKS = 400;
     private static final int PAUSE_AT_TICK = 200;
     static final int INVENTORY_PAUSE_TICKS = 20;
     private static final int PHASE_TIMEOUT_TICKS = 4_800;
+    /** Ticks between key-switch steps, enough for a queued key click to reach the macro and take effect. */
+    private static final int KEY_SWITCH_STEP_TICKS = 6;
+    private static final String OTHER_VEIN_KEY = "key.advancements";
     private static final int BOOT_TIMEOUT_TICKS = 2_400;
 
     private static volatile boolean active;
@@ -89,15 +94,7 @@ public final class PlatformScenario {
     private static volatile BlockPos origin;
     private static BlockPos chest;
 
-    private static int deposits;
-    private static boolean wasDepositing;
-    private static int handBlockedTicks;
-    private static int longestHandBlockedTicks;
-    private static int clickingTicks;
-    private static int sneakTicks;
-    private static int sneakPresses;
-    private static boolean sneakWasDown;
-    private static int veinTicks;
+    private static MacroObserver observer = new MacroObserver();
     private static int clientUses;
     private static int clientUsesAtPause;
     private static boolean clientUsedWithScreenOpen;
@@ -209,7 +206,7 @@ public final class PlatformScenario {
         if (level.isClientSide()) {
             if (position.equals(origin)) {
                 clientUses++;
-                if (ScreenAccess.isScreenOpen(Minecraft.getInstance())) {
+                if (ScreenAccess.currentScreen(Minecraft.getInstance()) != null) {
                     clientUsedWithScreenOpen = true;
                 }
             }
@@ -261,10 +258,10 @@ public final class PlatformScenario {
             check(++phaseTicks < BOOT_TIMEOUT_TICKS, "Expected quick play to open the fixture world; the screen is "
                     + ScreenAccess.currentScreen(minecraft));
             if (minecraft.player != null && minecraft.level != null && minecraft.getSingleplayerServer() != null
-                    && !ScreenAccess.isScreenOpen(minecraft)) {
+                    && ScreenAccess.currentScreen(minecraft) == null) {
                 ActionAssist.LOGGER.info("[Platform GameTest] World ready on {}", target());
                 submitPebbleSetup(minecraft);
-                enter(Phase.SELECT_CONTAINER, "Selecting the deposit chest");
+                enter(Phase.CONFIG_COMMANDS, "Running the config commands");
             }
             return;
         }
@@ -273,6 +270,7 @@ public final class PlatformScenario {
         }
         phaseTicks++;
         switch (phase) {
+            case CONFIG_COMMANDS -> configCommands(minecraft);
             case SELECT_CONTAINER -> selectContainer(minecraft);
             case START_PEBBLE -> startPebble(minecraft);
             case RUN_PEBBLE -> runPebble(minecraft);
@@ -283,8 +281,69 @@ public final class PlatformScenario {
             case RUN_CROP -> runCrop(minecraft);
             case FINISH -> finish(minecraft);
             case PREPARE_SHUTDOWN -> prepareShutdown(minecraft);
+            case KEY_SWITCH -> keySwitch(minecraft);
             case CHECK_SHUTDOWN -> checkShutdown(minecraft);
             default -> throw new IllegalStateException("Unexpected phase " + phase);
+        }
+    }
+
+    /** Runs a command as typed in chat, through the loader's own client command registration. */
+    private static void config(Minecraft minecraft, String arguments) {
+        minecraft.player.connection.sendCommand("actionassist config " + arguments);
+    }
+
+    private static void configCommands(Minecraft minecraft) throws IOException {
+        SettingsFile settings = ClientRuntime.settingsFile();
+        String original = Files.readString(settings.path());
+        MacroSettings fixture = settings.settings();
+        MacroSettings changed = fixture.withStatusMessages(false).withCompactItems(List.of("minecraft:dirt"));
+
+        config(minecraft, "status_messages disable");
+        config(minecraft, "compact_items clear");
+        config(minecraft, "compact_items add not an id");
+        config(minecraft, "compact_items add minecraft:dirt");
+        check(settings.settings().equals(changed), "Expected the config commands to apply at once, found " + settings.settings());
+        settings.reload();
+        check(settings.settings().equals(changed), "Expected the config commands to be saved, found " + settings.settings());
+
+        Files.writeString(settings.path(), "{broken");
+        config(minecraft, "reload");
+        config(minecraft, "status_messages toggle");
+        check(settings.settings().equals(changed.withStatusMessages(true)),
+                "Expected a failed reload to keep the settings and a later change to apply, found " + settings.settings());
+        check("{broken".equals(Files.readString(settings.path())), "Expected a broken config file never to be overwritten");
+
+        Files.writeString(settings.path(), original);
+        config(minecraft, "reload");
+        check(settings.settings().equals(fixture), "Expected reload to read the fixed file, found " + settings.settings());
+        enter(Phase.SELECT_CONTAINER, "Selecting the deposit chest");
+    }
+
+    /** A new vein_mine_key reaches the next macro start, and the key held before it is released. */
+    private static void keySwitch(Minecraft minecraft) {
+        KeyMapping fixtureKey = minecraft.options.keyPlayerList;
+        KeyMapping otherKey = mapping(minecraft, OTHER_VEIN_KEY);
+        MacroEngine engine = ClientRuntime.engine();
+        if (phaseTicks == 2) {
+            check(engine.activeMacro() == Macro.CROP && fixtureKey.isDown(), "Expected the crop macro to hold the fixture key");
+            config(minecraft, "vein_mine_key " + OTHER_VEIN_KEY);
+        } else if (phaseTicks == 2 + KEY_SWITCH_STEP_TICKS) {
+            check(fixtureKey.isDown() && !otherKey.isDown(), "Expected a running crop macro to keep the key it started with");
+            click(minecraft, PEBBLE_KEY);
+        } else if (phaseTicks == 2 + 2 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == Macro.PEBBLE, "Expected the pebble key to switch from the crop macro");
+            check(!fixtureKey.isDown(), "Expected switching macros after a key change to release the old vein key");
+            click(minecraft, CROP_KEY);
+        } else if (phaseTicks == 2 + 3 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == Macro.CROP, "Expected the crop key to switch from the pebble macro");
+            check(otherKey.isDown() && !fixtureKey.isDown(), "Expected the crop macro to hold the new vein key");
+            config(minecraft, "vein_mine_key " + fixtureKey.getName());
+            click(minecraft, CROP_KEY);
+        } else if (phaseTicks == 2 + 4 * KEY_SWITCH_STEP_TICKS) {
+            check(engine.activeMacro() == null, "Expected the crop key to stop the macro");
+            check(!otherKey.isDown() && !fixtureKey.isDown(), "Expected stopping to release the key the macro held");
+            click(minecraft, CROP_KEY);
+            enter(Phase.CHECK_SHUTDOWN, "Checking runtime and loader shutdown input release");
         }
     }
 
@@ -336,32 +395,27 @@ public final class PlatformScenario {
         }
         check(engine.activeMacro() == Macro.PEBBLE,
                 "Expected the pebble macro to keep running; stopped after " + phaseTicks + " ticks, "
-                        + pebblesGenerated + " pebbles, " + deposits + " deposits");
-        observeInputs(minecraft, trackDeposits(engine));
-        if (!engine.isDepositing() && !minecraft.player.getMainHandItem().isEmpty()) {
-            handBlockedTicks++;
-            longestHandBlockedTicks = Math.max(longestHandBlockedTicks, handBlockedTicks);
-        } else {
-            handBlockedTicks = 0;
-        }
+                        + pebblesGenerated + " pebbles, " + observer.deposits + " deposits");
+        observer.observeInputs(minecraft, minecraft.options.keyPlayerList, observer.trackDeposits(engine));
+        observer.observeHand(minecraft, engine);
         assertPebbleFiller(minecraft);
         if (pebblesGenerated < PEBBLE_TOTAL) {
             check(phaseTicks < PHASE_TIMEOUT_TICKS, "Expected " + PEBBLE_TOTAL + " pebbles within "
-                    + PHASE_TIMEOUT_TICKS + " ticks; generated " + pebblesGenerated + " with " + deposits + " deposits");
+                    + PHASE_TIMEOUT_TICKS + " ticks; generated " + pebblesGenerated + " with " + observer.deposits + " deposits");
             return;
         }
         if (engine.isDepositing()) {
             return;
         }
         click(minecraft, PEBBLE_KEY);
-        check(longestHandBlockedTicks <= MAX_HAND_BLOCKED_TICKS,
-                "Expected the main hand cleared promptly; occupied for " + longestHandBlockedTicks + " ticks");
-        check(sneakTicks == clickingTicks, "Expected sneak held on every clicking tick (" + sneakTicks + "/" + clickingTicks + ")");
-        check(veinTicks == 0, "Expected the pebble macro not to hold the vein-mining key");
-        check(deposits >= 2, "Expected at least two deposits, found " + deposits);
+        check(observer.longestHandBlockedTicks <= MAX_HAND_BLOCKED_TICKS,
+                "Expected the main hand cleared promptly; occupied for " + observer.longestHandBlockedTicks + " ticks");
+        check(observer.sneakTicks == observer.clickingTicks, "Expected sneak held on every clicking tick (" + observer.sneakTicks + "/" + observer.clickingTicks + ")");
+        check(observer.veinTicks == 0, "Expected the pebble macro not to hold the vein-mining key");
+        check(observer.deposits >= 2, "Expected at least two deposits, found " + observer.deposits);
         report.setProperty("pebble.ticks", Integer.toString(phaseTicks));
-        report.setProperty("pebble.deposits", Integer.toString(deposits));
-        report.setProperty("pebble.longestHandBlockedTicks", Integer.toString(longestHandBlockedTicks));
+        report.setProperty("pebble.deposits", Integer.toString(observer.deposits));
+        report.setProperty("pebble.longestHandBlockedTicks", Integer.toString(observer.longestHandBlockedTicks));
         enter(Phase.VERIFY_PEBBLE, "Verifying pebble conservation");
     }
 
@@ -450,36 +504,36 @@ public final class PlatformScenario {
         if (phaseTicks <= 2) {
             return;
         }
-        boolean depositTick = trackDeposits(engine);
+        boolean depositTick = observer.trackDeposits(engine);
         if (phaseTicks >= PAUSE_AT_TICK && phaseTicks <= PAUSE_AT_TICK + 40) {
             exercisePause(minecraft, engine);
             return;
         }
         check(engine.activeMacro() == Macro.CROP,
-                "Expected the crop macro to keep running; stopped after " + phaseTicks + " ticks with " + deposits + " deposits");
-        observeInputs(minecraft, depositTick);
+                "Expected the crop macro to keep running; stopped after " + phaseTicks + " ticks with " + observer.deposits + " deposits");
+        observer.observeInputs(minecraft, minecraft.options.keyPlayerList, depositTick);
         assertCropFiller(minecraft);
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
         boolean wheatDeposited = chestContents.getOrDefault(id(Items.WHEAT), 0) > 0;
-        if (phaseTicks < MIN_CROP_TICKS || deposits < 1 || !wheatDeposited || veinHarvests == 0) {
+        if (phaseTicks < MIN_CROP_TICKS || observer.deposits < 1 || !wheatDeposited || veinHarvests == 0) {
             check(phaseTicks < PHASE_TIMEOUT_TICKS, "Expected growth, a vein harvest, and a deposit; deposits="
-                    + deposits + ", chest=" + chestContents + ", harvests=" + cropHarvests + ", vein=" + veinHarvests
+                    + observer.deposits + ", chest=" + chestContents + ", harvests=" + cropHarvests + ", vein=" + veinHarvests
                     + ", growth=" + growthSteps);
             return;
         }
         if (engine.isDepositing()) {
             return;
         }
-        int tolerance = 2 * (deposits + 2) + 2;
-        check(Math.abs(sneakPresses * 2 - clickingTicks) <= tolerance,
-                "Expected one sneak press every other clicking tick; " + sneakPresses + " over " + clickingTicks);
-        check(veinTicks == clickingTicks, "Expected the vein-mining key held on every clicking tick (" + veinTicks + "/" + clickingTicks + ")");
+        int tolerance = 2 * (observer.deposits + 2) + 2;
+        check(Math.abs(observer.sneakPresses * 2 - observer.clickingTicks) <= tolerance,
+                "Expected one sneak press every other clicking tick; " + observer.sneakPresses + " over " + observer.clickingTicks);
+        check(observer.veinTicks == observer.clickingTicks, "Expected the vein-mining key held on every clicking tick (" + observer.veinTicks + "/" + observer.clickingTicks + ")");
         check(growthSteps > 0, "Expected crouches to grow wheat");
         click(minecraft, CROP_KEY);
         report.setProperty("crop.ticks", Integer.toString(phaseTicks));
-        report.setProperty("crop.deposits", Integer.toString(deposits));
+        report.setProperty("crop.deposits", Integer.toString(observer.deposits));
         report.setProperty("crop.harvests", Integer.toString(cropHarvests));
         report.setProperty("crop.veinHarvests", Integer.toString(veinHarvests));
         report.setProperty("crop.chest", chestContents.toString());
@@ -490,7 +544,7 @@ public final class PlatformScenario {
     private static void exercisePause(Minecraft minecraft, MacroEngine engine) {
         int tick = phaseTicks - PAUSE_AT_TICK;
         if (tick == 0) {
-            sneakWasDown = false;
+            observer.pause();
             if (engine.isDepositing()) {
                 phaseTicks--;
                 return;
@@ -512,7 +566,7 @@ public final class PlatformScenario {
             minecraft.player.closeContainer();
         } else if (tick == 40) {
             // The resumed macro may already be depositing into its chest.
-            check(!ScreenAccess.isScreenOpen(minecraft) || engine.isDepositing(), "Expected the inventory screen to close");
+            check(ScreenAccess.currentScreen(minecraft) == null || engine.isDepositing(), "Expected the inventory screen to close");
             check(clientUses > clientUsesAtPause, "Expected right-clicks to resume after the screen closed");
             report.setProperty("crop.pauseReleasedInputs", "true");
         }
@@ -569,7 +623,7 @@ public final class PlatformScenario {
             }
         }
         click(minecraft, CROP_KEY);
-        enter(Phase.CHECK_SHUTDOWN, "Checking runtime and loader shutdown input release");
+        enter(Phase.KEY_SWITCH, "Switching the vein-mining key between macro starts");
     }
 
     private static void checkShutdown(Minecraft minecraft) throws IOException {
@@ -607,53 +661,8 @@ public final class PlatformScenario {
         }
     }
 
-    /**
-     * Follows the macro's deposits on every running tick, including the pause window. Closing the
-     * deposit chest resets every key mapping to its physical state, and the macro re-applies its held
-     * keys only on its next tick, so the tick a deposit ends on is part of the deposit. A deposit that
-     * starts while inputs are not observed must still be seen, or the tick it ends on would be counted.
-     *
-     * @return whether this tick belongs to a deposit
-     */
-    private static boolean trackDeposits(MacroEngine engine) {
-        boolean depositing = engine.isDepositing();
-        boolean depositJustEnded = wasDepositing && !depositing;
-        if (depositing && !wasDepositing) {
-            deposits++;
-        }
-        wasDepositing = depositing;
-        return depositing || depositJustEnded;
-    }
-
-    private static void observeInputs(Minecraft minecraft, boolean depositTick) {
-        if (depositTick || ScreenAccess.isScreenOpen(minecraft)) {
-            sneakWasDown = false;
-            return;
-        }
-        boolean sneak = minecraft.options.keyShift.isDown();
-        clickingTicks++;
-        if (sneak) {
-            sneakTicks++;
-            if (!sneakWasDown) {
-                sneakPresses++;
-            }
-        }
-        sneakWasDown = sneak;
-        if (minecraft.options.keyPlayerList.isDown()) {
-            veinTicks++;
-        }
-    }
-
     private static void resetObservations() {
-        deposits = 0;
-        wasDepositing = false;
-        handBlockedTicks = 0;
-        longestHandBlockedTicks = 0;
-        clickingTicks = 0;
-        sneakTicks = 0;
-        sneakPresses = 0;
-        sneakWasDown = false;
-        veinTicks = 0;
+        observer = new MacroObserver();
         chestContents = Map.of();
     }
 
@@ -800,7 +809,7 @@ public final class PlatformScenario {
         }
     }
 
-    private static void assertTargeted(Minecraft minecraft, BlockPos expected, String description) {
+    static void assertTargeted(Minecraft minecraft, BlockPos expected, String description) {
         boolean targeted = minecraft.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(expected);
         check(targeted, "Expected the crosshair on the " + description + " at " + expected + ", found "
                 + (minecraft.hitResult instanceof BlockHitResult hit ? hit.getBlockPos() : minecraft.hitResult)
@@ -848,11 +857,14 @@ public final class PlatformScenario {
         return null;
     }
 
-    private static void click(Minecraft minecraft, String name) {
+    static void click(Minecraft minecraft, String name) {
+        KeyMapping.click(mapping(minecraft, name).getDefaultKey());
+    }
+
+    static KeyMapping mapping(Minecraft minecraft, String name) {
         for (KeyMapping mapping : minecraft.options.keyMappings) {
             if (mapping.getName().equals(name)) {
-                KeyMapping.click(mapping.getDefaultKey());
-                return;
+                return mapping;
             }
         }
         throw new AssertionError("Missing key mapping " + name);
@@ -872,7 +884,7 @@ public final class PlatformScenario {
         ActionAssist.LOGGER.info("[Platform GameTest] {}", message);
     }
 
-    private static void check(boolean condition, String message) {
+    static void check(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
         }
@@ -899,6 +911,7 @@ public final class PlatformScenario {
 
     private enum Phase {
         BOOT,
+        CONFIG_COMMANDS,
         SELECT_CONTAINER,
         START_PEBBLE,
         RUN_PEBBLE,
@@ -909,6 +922,7 @@ public final class PlatformScenario {
         RUN_CROP,
         FINISH,
         PREPARE_SHUTDOWN,
+        KEY_SWITCH,
         CHECK_SHUTDOWN
     }
 

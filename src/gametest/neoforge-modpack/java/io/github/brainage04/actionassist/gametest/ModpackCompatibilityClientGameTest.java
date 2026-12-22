@@ -1,5 +1,14 @@
 package io.github.brainage04.actionassist.gametest;
 
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.CROP_KEY;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.MAX_HAND_BLOCKED_TICKS;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.PEBBLE_KEY;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.SELECT_KEY;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.assertTargeted;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.check;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.click;
+import static io.github.brainage04.actionassist.gametest.PlatformScenario.mapping;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.client.ClientRuntime;
@@ -57,9 +66,6 @@ public final class ModpackCompatibilityClientGameTest {
     private static final String WORLD_ID = "actionassist-modpack-gametest";
     private static final String RECORDING_START_ENV = "CLIENT_GAMETEST_RECORDING_START_SIGNAL";
     private static final String RECORDING_READY_ENV = "CLIENT_GAMETEST_RECORDING_READY_SIGNAL";
-    private static final String PEBBLE_KEY = "key.actionassist.pebble_macro";
-    private static final String CROP_KEY = "key.actionassist.crop_macro";
-    private static final String SELECT_KEY = "key.actionassist.select_container";
     private static final ResourceLocation INFERIUM_CROP_ID = ResourceLocation.parse("mysticalagriculture:inferium_crop");
     private static final ResourceLocation INFERIUM_FARMLAND_ID = ResourceLocation.parse("mysticalagriculture:inferium_farmland");
     private static final String INFERIUM_ESSENCE = "mysticalagriculture:inferium_essence";
@@ -78,8 +84,6 @@ public final class ModpackCompatibilityClientGameTest {
     private static final int PHASE_TIMEOUT_TICKS = 6_000;
     /** Each macro runs at least this long, so sustained operation across many cycles is exercised. */
     private static final int MIN_PHASE_TICKS = 600;
-    /** Longest the pebble macro may leave the hand occupied outside a deposit. */
-    private static final int MAX_HAND_BLOCKED_TICKS = 12;
 
     private static Phase phase = Phase.BOOT;
     private static boolean worldRequested;
@@ -88,15 +92,7 @@ public final class ModpackCompatibilityClientGameTest {
     private static BlockPos dirt;
     private static BlockPos chest;
     private static int phaseTicks;
-    private static int deposits;
-    private static boolean wasDepositing;
-    private static int handBlockedTicks;
-    private static int longestHandBlockedTicks;
-    private static int sneakTicks;
-    private static int sneakPresses;
-    private static boolean sneakWasDown;
-    private static int veinTicks;
-    private static int macroTicks;
+    private static MacroObserver observer = new MacroObserver();
     private static volatile Map<String, Integer> chestContents = Map.of();
     private static volatile boolean ultiminePressedOnServer;
     private static volatile boolean veinHarvestObserved;
@@ -219,7 +215,7 @@ public final class ModpackCompatibilityClientGameTest {
             click(minecraft, SELECT_KEY);
             return;
         }
-        assertTrue(chest.equals(ClientRuntime.depositContainer()),
+        check(chest.equals(ClientRuntime.depositContainer()),
                 "Expected F6 to select the chest at " + chest + ", found " + ClientRuntime.depositContainer());
         minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(dirt).add(0.0, 0.0, 0.5));
         enter(Phase.START_PEBBLES, "Starting the pebble macro on the dirt block");
@@ -235,21 +231,16 @@ public final class ModpackCompatibilityClientGameTest {
         enter(Phase.FARM_PEBBLES, "Farming pebbles with the pack's KubeJS script, compacting, and depositing");
     }
 
-    private static void farmPebbles(Minecraft minecraft) {
+    private static void farmPebbles(Minecraft minecraft) throws ReflectiveOperationException {
         MacroEngine engine = ClientRuntime.engine();
         if (phaseTicks <= 2) {
             return;
         }
-        assertTrue(engine.activeMacro() == Macro.PEBBLE,
+        check(engine.activeMacro() == Macro.PEBBLE,
                 "Expected the pebble macro to keep running; it stopped after " + phaseTicks + " ticks with "
-                        + deposits + " deposits and chest " + chestContents);
-        observeInputs(minecraft, engine);
-        if (!engine.isDepositing() && !minecraft.player.getMainHandItem().isEmpty()) {
-            handBlockedTicks++;
-            longestHandBlockedTicks = Math.max(longestHandBlockedTicks, handBlockedTicks);
-        } else {
-            handBlockedTicks = 0;
-        }
+                        + observer.deposits + " deposits and chest " + chestContents);
+        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(engine));
+        observer.observeHand(minecraft, engine);
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
@@ -259,10 +250,10 @@ public final class ModpackCompatibilityClientGameTest {
         boolean pebblesDeposited = contents.keySet().stream().anyMatch(id -> id.endsWith("_pebble"));
         boolean compacted = contents.keySet().stream().anyMatch(COMPACTED_BLOCKS::contains)
                 || inventoryContains(minecraft, COMPACTED_BLOCKS);
-        if (phaseTicks < MIN_PHASE_TICKS || deposits < 2 || !pebblesDeposited || !compacted) {
-            assertTrue(phaseTicks < PHASE_TIMEOUT_TICKS,
+        if (phaseTicks < MIN_PHASE_TICKS || observer.deposits < 2 || !pebblesDeposited || !compacted) {
+            check(phaseTicks < PHASE_TIMEOUT_TICKS,
                     "Expected two deposits of pebbles and a compacted block within " + PHASE_TIMEOUT_TICKS
-                            + " ticks; deposits=" + deposits + ", chest=" + contents
+                            + " ticks; deposits=" + observer.deposits + ", chest=" + contents
                             + ", compacted=" + compacted);
             return;
         }
@@ -270,25 +261,25 @@ public final class ModpackCompatibilityClientGameTest {
         if (engine.isDepositing()) {
             return;
         }
-        assertTrue(longestHandBlockedTicks <= MAX_HAND_BLOCKED_TICKS,
+        check(observer.longestHandBlockedTicks <= MAX_HAND_BLOCKED_TICKS,
                 "Expected the pebble macro to clear the main hand promptly; it stayed occupied for "
-                        + longestHandBlockedTicks + " ticks");
-        assertTrue(sneakTicks == macroTicks,
-                "Expected sneak held on every clicking tick (" + sneakTicks + "/" + macroTicks + ")");
-        assertTrue(veinTicks == 0, "Expected the pebble macro not to hold the vein-mining key");
+                        + observer.longestHandBlockedTicks + " ticks");
+        check(observer.sneakTicks == observer.clickingTicks,
+                "Expected sneak held on every clicking tick (" + observer.sneakTicks + "/" + observer.clickingTicks + ")");
+        check(observer.veinTicks == 0, "Expected the pebble macro not to hold the vein-mining key");
 
         click(minecraft, PEBBLE_KEY);
-        ActionAssist.LOGGER.info("[Modpack Client GameTest] Pebble macro: {} deposits, chest {}", deposits, contents);
+        ActionAssist.LOGGER.info("[Modpack Client GameTest] Pebble macro: {} deposits, chest {}", observer.deposits, contents);
         submitCropSetup(minecraft);
         enter(Phase.START_CROPS, "Pebble macro passed; preparing Mystical Agriculture crops");
     }
 
     private static void startCrops(Minecraft minecraft) throws ReflectiveOperationException {
         if (phaseTicks == 1) {
-            assertTrue(ClientRuntime.engine().activeMacro() == null, "Expected G5 to stop the pebble macro");
-            assertTrue(!minecraft.options.keyShift.isDown(), "Expected stopping to release sneak");
+            check(ClientRuntime.engine().activeMacro() == null, "Expected G5 to stop the pebble macro");
+            check(!minecraft.options.keyShift.isDown(), "Expected stopping to release sneak");
         }
-        assertTrue(phaseTicks < PHASE_TIMEOUT_TICKS,
+        check(phaseTicks < PHASE_TIMEOUT_TICKS,
                 "Expected client-visible, lit inferium farmland before planting");
         if (!setupComplete) {
             return;
@@ -306,7 +297,7 @@ public final class ModpackCompatibilityClientGameTest {
     }
 
     private static void aimCrops(Minecraft minecraft) {
-        assertTrue(phaseTicks < PHASE_TIMEOUT_TICKS,
+        check(phaseTicks < PHASE_TIMEOUT_TICKS,
                 "Expected three client-visible inferium crops and the centre-crop crosshair hit");
         if (!setupComplete) {
             return;
@@ -339,10 +330,10 @@ public final class ModpackCompatibilityClientGameTest {
         if (phaseTicks <= 2) {
             return;
         }
-        assertTrue(engine.activeMacro() == Macro.CROP,
+        check(engine.activeMacro() == Macro.CROP,
                 "Expected the crop macro to keep running; it stopped after " + phaseTicks + " ticks with "
-                        + deposits + " deposits and chest " + chestContents);
-        observeInputs(minecraft, engine);
+                        + observer.deposits + " deposits and chest " + chestContents);
+        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(engine));
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
@@ -350,13 +341,13 @@ public final class ModpackCompatibilityClientGameTest {
 
         boolean essenceDeposited = chestContents.getOrDefault(INFERIUM_ESSENCE, 0) > 0;
         if (phaseTicks < MIN_PHASE_TICKS
-                || deposits < 1
+                || observer.deposits < 1
                 || !essenceDeposited
                 || !veinHarvestObserved
                 || !ultiminePressedOnServer) {
-            assertTrue(phaseTicks < PHASE_TIMEOUT_TICKS,
+            check(phaseTicks < PHASE_TIMEOUT_TICKS,
                     "Expected Squat Grow growth, an FTB Ultimine vein harvest, and a deposit within "
-                            + PHASE_TIMEOUT_TICKS + " ticks; deposits=" + deposits + ", chest=" + chestContents
+                            + PHASE_TIMEOUT_TICKS + " ticks; deposits=" + observer.deposits + ", chest=" + chestContents
                             + ", veinHarvest=" + veinHarvestObserved + ", targetHarvests=" + targetCropHarvests
                             + ", ultiminePressed=" + ultiminePressedOnServer);
             return;
@@ -365,23 +356,23 @@ public final class ModpackCompatibilityClientGameTest {
         if (engine.isDepositing()) {
             return;
         }
-        int tolerance = 2 * (deposits + 1) + 2;
-        assertTrue(Math.abs(sneakPresses * 2 - macroTicks) <= tolerance,
-                "Expected one sneak press every other clicking tick; " + sneakPresses + " presses over "
-                        + macroTicks + " ticks");
-        assertTrue(veinTicks == macroTicks,
-                "Expected FTB Ultimine's key held on every clicking tick (" + veinTicks + "/" + macroTicks + ")");
+        int tolerance = 2 * (observer.deposits + 1) + 2;
+        check(Math.abs(observer.sneakPresses * 2 - observer.clickingTicks) <= tolerance,
+                "Expected one sneak press every other clicking tick; " + observer.sneakPresses + " presses over "
+                        + observer.clickingTicks + " ticks");
+        check(observer.veinTicks == observer.clickingTicks,
+                "Expected FTB Ultimine's key held on every clicking tick (" + observer.veinTicks + "/" + observer.clickingTicks + ")");
 
         click(minecraft, CROP_KEY);
-        ActionAssist.LOGGER.info("[Modpack Client GameTest] Crop macro: {} deposits, chest {}", deposits, chestContents);
+        ActionAssist.LOGGER.info("[Modpack Client GameTest] Crop macro: {} deposits, chest {}", observer.deposits, chestContents);
         enter(Phase.FINISH, "Crop macro passed");
     }
 
     private static void finish(Minecraft minecraft) throws ReflectiveOperationException {
         if (phaseTicks == 2) {
-            assertTrue(ClientRuntime.engine().activeMacro() == null, "Expected G4 to stop the crop macro");
-            assertTrue(!ultimineKey().isDown(), "Expected stopping to release FTB Ultimine's key");
-            assertTrue(!minecraft.options.keyShift.isDown(), "Expected stopping to release sneak");
+            check(ClientRuntime.engine().activeMacro() == null, "Expected G4 to stop the crop macro");
+            check(!ultimineKey().isDown(), "Expected stopping to release FTB Ultimine's key");
+            check(!minecraft.options.keyShift.isDown(), "Expected stopping to release sneak");
         }
         if (phaseTicks < 60) {
             return;
@@ -391,46 +382,8 @@ public final class ModpackCompatibilityClientGameTest {
         minecraft.stop();
     }
 
-    private static void observeInputs(Minecraft minecraft, MacroEngine engine) {
-        boolean depositing = engine.isDepositing();
-        boolean depositJustEnded = wasDepositing && !depositing;
-        if (depositing && !wasDepositing) {
-            deposits++;
-        }
-        wasDepositing = depositing;
-        // The deposit released the held inputs; the macro re-applies them on the following tick.
-        if (depositing || depositJustEnded || minecraft.screen != null) {
-            sneakWasDown = false;
-            return;
-        }
-        boolean sneak = minecraft.options.keyShift.isDown();
-        macroTicks++;
-        if (sneak) {
-            sneakTicks++;
-            if (!sneakWasDown) {
-                sneakPresses++;
-            }
-        }
-        sneakWasDown = sneak;
-        try {
-            if (ultimineKey().isDown()) {
-                veinTicks++;
-            }
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError("Expected FTB Ultimine's key mapping", exception);
-        }
-    }
-
     private static void resetObservations() {
-        deposits = 0;
-        wasDepositing = false;
-        handBlockedTicks = 0;
-        longestHandBlockedTicks = 0;
-        sneakTicks = 0;
-        sneakPresses = 0;
-        sneakWasDown = false;
-        veinTicks = 0;
-        macroTicks = 0;
+        observer = new MacroObserver();
         chestContents = Map.of();
     }
 
@@ -578,9 +531,9 @@ public final class ModpackCompatibilityClientGameTest {
 
     private static void assertReservedPebbleFiller(Minecraft minecraft) {
         var inventory = minecraft.player.getInventory();
-        assertTrue(inventory.getItem(8).is(Items.WOODEN_SHOVEL), "Expected the reserved shovel to stay in slot 8");
+        check(inventory.getItem(8).is(Items.WOODEN_SHOVEL), "Expected the reserved shovel to stay in slot 8");
         for (int slot = 9; slot <= 35 - PEBBLE_FREE_MAIN_SLOTS; slot++) {
-            assertTrue(inventory.getItem(slot).is(Items.PAPER) && inventory.getItem(slot).getCount() == 1,
+            check(inventory.getItem(slot).is(Items.PAPER) && inventory.getItem(slot).getCount() == 1,
                     "Expected reserved filler in slot " + slot + ", found " + inventory.getItem(slot));
         }
     }
@@ -590,11 +543,11 @@ public final class ModpackCompatibilityClientGameTest {
         int reserved = 0;
         for (int slot = 0; slot < 36; slot++) {
             if (inventory.getItem(slot).is(Items.PAPER)) {
-                assertTrue(inventory.getItem(slot).getCount() == 1, "Expected reserved paper to stay a single item");
+                check(inventory.getItem(slot).getCount() == 1, "Expected reserved paper to stay a single item");
                 reserved++;
             }
         }
-        assertTrue(reserved == 36 - CROP_FREE_SLOTS, "Expected " + (36 - CROP_FREE_SLOTS) + " reserved filler slots, found " + reserved);
+        check(reserved == 36 - CROP_FREE_SLOTS, "Expected " + (36 - CROP_FREE_SLOTS) + " reserved filler slots, found " + reserved);
     }
 
     private static void submitSetup(Minecraft minecraft, ServerSetup setup) {
@@ -643,9 +596,9 @@ public final class ModpackCompatibilityClientGameTest {
     }
 
     private static void validateLoadedMods() {
-        assertTrue(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("exdeorum:stone_pebble")),
+        check(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("exdeorum:stone_pebble")),
                 "Expected Ex Deorum to be loaded");
-        assertTrue(BuiltInRegistries.BLOCK.containsKey(INFERIUM_CROP_ID),
+        check(BuiltInRegistries.BLOCK.containsKey(INFERIUM_CROP_ID),
                 "Expected Mystical Agriculture to be loaded");
         try {
             Class.forName("dev.wuffs.squatgrow.SquatGrow");
@@ -663,23 +616,10 @@ public final class ModpackCompatibilityClientGameTest {
 
     private static void assertKey(KeyMapping mapping, InputConstants.Type type, int value, String description) {
         InputConstants.Key key = mapping.getDefaultKey();
-        assertTrue(key.getType() == type && key.getValue() == value,
+        check(key.getType() == type && key.getValue() == value,
                 "Expected default " + description + ", found " + key.getName());
         mapping.setKey(key);
         KeyMapping.resetMapping();
-    }
-
-    private static void click(Minecraft minecraft, String name) {
-        KeyMapping.click(mapping(minecraft, name).getDefaultKey());
-    }
-
-    private static KeyMapping mapping(Minecraft minecraft, String name) {
-        for (KeyMapping mapping : minecraft.options.keyMappings) {
-            if (mapping.getName().equals(name)) {
-                return mapping;
-            }
-        }
-        throw new AssertionError("Missing key mapping " + name);
     }
 
     private static KeyMapping ultimineKey() throws ReflectiveOperationException {
@@ -714,17 +654,6 @@ public final class ModpackCompatibilityClientGameTest {
         return false;
     }
 
-    private static void assertTargeted(Minecraft minecraft, BlockPos expected, String description) {
-        String actual = minecraft.hitResult instanceof BlockHitResult hit
-                ? hit.getBlockPos() + " (" + minecraft.level.getBlockState(hit.getBlockPos()) + ")"
-                : String.valueOf(minecraft.hitResult);
-        assertTrue(minecraft.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(expected),
-                "Expected the crosshair to target the " + description + " at " + expected + ", found " + actual
-                        + "; expected state is " + minecraft.level.getBlockState(expected)
-                        + " with shape " + minecraft.level.getBlockState(expected).getShape(minecraft.level, expected)
-                        + "; player is at " + minecraft.player.position());
-    }
-
     private static void signalRecorderStart() {
         String startPath = System.getenv(RECORDING_START_ENV);
         if (startPath == null || startPath.isBlank()) {
@@ -745,12 +674,6 @@ public final class ModpackCompatibilityClientGameTest {
         phase = next;
         phaseTicks = 0;
         ActionAssist.LOGGER.info("[Modpack Client GameTest] {}", message);
-    }
-
-    private static void assertTrue(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static void fail(Throwable failure) {

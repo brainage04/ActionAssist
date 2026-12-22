@@ -7,6 +7,9 @@
   "entrypoints": {
     "client": [
       "io.github.brainage04.actionassist.gametest.PlatformGameTestFabric"
+    ],
+    "fabric-client-gametest": [
+      "io.github.brainage04.actionassist.gametest.ActionAssistProductionClientGameTest"
     ]
   },
   "mixins": ["actionassist-gametest.mixins.json"]

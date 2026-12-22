@@ -3,7 +3,6 @@ package io.github.brainage04.actionassist.client;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
-import io.github.brainage04.actionassist.core.MacroSettings;
 import io.github.brainage04.actionassist.core.SettingsFile;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
@@ -12,8 +11,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 public final class ClientRuntime {
+    private static SettingsFile settingsFile;
     private static MacroEngine engine;
-    private static ActionAssistKeys keys;
     private static MinecraftMacroOutput output;
     private static ClientInventoryView inventory;
     private static StatusMessages statusMessages;
@@ -22,29 +21,16 @@ public final class ClientRuntime {
     private ClientRuntime() {
     }
 
-    public static void initialize(Path configDirectory, ActionAssistKeys registeredKeys) {
-        if (engine != null) {
-            throw new IllegalStateException("ActionAssist is already initialized");
-        }
-        MacroSettings settings = SettingsFile.load(
-                configDirectory,
-                warning -> ActionAssist.LOGGER.warn("{}", warning)
-        );
-        engine = new MacroEngine(settings);
-        keys = registeredKeys;
-        ActionAssist.LOGGER.info(
-                "Loaded {}: veinMineKey={}, compactItems={}",
-                SettingsFile.FILE_NAME,
-                settings.veinMineKey(),
-                settings.compactItems()
-        );
+    public static void initialize(Path configDirectory) {
+        settingsFile = new SettingsFile(configDirectory, ActionAssist.LOGGER::warn);
+        engine = new MacroEngine(settingsFile::settings);
+        ActionAssist.LOGGER.info("Loaded {}: {}", SettingsFile.FILE_NAME, settingsFile.settings());
     }
 
     public static void tick(Minecraft minecraft) {
-        requireInitialized();
         if (output == null) {
-            statusMessages = new StatusMessages(minecraft, engine.settings().statusMessages());
-            output = new MinecraftMacroOutput(minecraft, engine.settings().veinMineKey(), statusMessages);
+            statusMessages = new StatusMessages(minecraft, () -> settingsFile.settings().statusMessages());
+            output = new MinecraftMacroOutput(minecraft, statusMessages);
             inventory = new ClientInventoryView(minecraft);
         }
 
@@ -56,22 +42,26 @@ public final class ClientRuntime {
         }
         wasConnected = connected;
 
-        boolean screenOpen = connected && ScreenAccess.isScreenOpen(minecraft);
+        boolean screenOpen = connected && ScreenAccess.currentScreen(minecraft) != null;
         boolean containerOpen = connected && engine.isDepositing() && output.isDepositContainerOpen();
         engine.tick(connected, screenOpen, containerOpen, inventory, output);
     }
 
     public static void shutdown() {
-        if (engine == null || output == null) {
+        if (output == null) {
             return;
         }
         engine.stop(output);
         output.release();
     }
 
+    /** The settings; the next macro start and every status message read them. */
+    public static SettingsFile settingsFile() {
+        return settingsFile;
+    }
+
     /** The engine driving the macros; exposed for the client GameTests. */
     public static MacroEngine engine() {
-        requireInitialized();
         return engine;
     }
 
@@ -81,17 +71,17 @@ public final class ClientRuntime {
     }
 
     private static void consumeControls(Minecraft minecraft, boolean connected) {
-        while (keys.pebbleMacro().consumeClick()) {
+        while (ActionAssistKeys.PEBBLE_MACRO.consumeClick()) {
             if (connected) {
                 toggle(Macro.PEBBLE);
             }
         }
-        while (keys.cropMacro().consumeClick()) {
+        while (ActionAssistKeys.CROP_MACRO.consumeClick()) {
             if (connected) {
                 toggle(Macro.CROP);
             }
         }
-        while (keys.selectContainer().consumeClick()) {
+        while (ActionAssistKeys.SELECT_CONTAINER.consumeClick()) {
             if (connected) {
                 selectContainer(minecraft);
             }
@@ -99,9 +89,11 @@ public final class ClientRuntime {
     }
 
     private static void toggle(Macro macro) {
+        String veinMineKey = settingsFile.settings().veinMineKey();
+        boolean veinMineKeyFound = engine.activeMacro() == macro || output.useVeinMineKey(veinMineKey);
         engine.toggle(macro, inventory, output);
-        if (engine.activeMacro() == Macro.CROP && output.veinMineKey() == null) {
-            statusMessages.show("message.actionassist.vein_key_missing", output.veinMineKeyName());
+        if (engine.activeMacro() == Macro.CROP && !veinMineKeyFound) {
+            statusMessages.show("message.actionassist.vein_key_missing", veinMineKey);
         }
     }
 
@@ -124,11 +116,5 @@ public final class ClientRuntime {
         output.setDepositContainer(position.immutable());
         statusMessages.show(
                 "message.actionassist.container_selected", position.getX(), position.getY(), position.getZ());
-    }
-
-    private static void requireInitialized() {
-        if (engine == null || keys == null) {
-            throw new IllegalStateException("ActionAssist has not been initialized");
-        }
     }
 }

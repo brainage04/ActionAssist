@@ -1,9 +1,10 @@
 package io.github.brainage04.actionassist.core;
 
 import java.util.List;
-import java.util.Objects;
+import java.util.regex.Pattern;
 
 public record MacroSettings(String veinMineKey, List<String> compactItems, boolean statusMessages) {
+    private static final Pattern ITEM_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
     /** FTB Ultimine's key mapping name. */
     public static final String DEFAULT_VEIN_MINE_KEY = "key.ftbultimine";
 
@@ -20,17 +21,31 @@ public record MacroSettings(String veinMineKey, List<String> compactItems, boole
             "exdeorum:tuff_pebble");
 
     public MacroSettings {
-        Objects.requireNonNull(veinMineKey, "veinMineKey");
         if (veinMineKey.isBlank()) {
-            throw new IllegalArgumentException("veinMineKey must not be blank");
+            throw new IllegalArgumentException("vein_mine_key must not be blank");
         }
         compactItems = List.copyOf(compactItems);
         for (String item : compactItems) {
-            int separator = item.indexOf(':');
-            if (separator <= 0 || separator == item.length() - 1 || item.indexOf(':', separator + 1) >= 0) {
-                throw new IllegalArgumentException("compactItems entry '" + item + "' is not a namespaced item id");
+            if (!isItemId(item)) {
+                throw new IllegalArgumentException("compact_items entry '" + item + "' is not a namespaced item id");
             }
         }
+    }
+
+    public static boolean isItemId(String text) {
+        return ITEM_ID.matcher(text).matches();
+    }
+
+    public MacroSettings withVeinMineKey(String key) {
+        return new MacroSettings(key, compactItems, statusMessages);
+    }
+
+    public MacroSettings withCompactItems(List<String> items) {
+        return new MacroSettings(veinMineKey, items, statusMessages);
+    }
+
+    public MacroSettings withStatusMessages(boolean enabled) {
+        return new MacroSettings(veinMineKey, compactItems, enabled);
     }
 
     public static MacroSettings defaults() {

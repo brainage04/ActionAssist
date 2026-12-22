@@ -3,8 +3,8 @@ package io.github.brainage04.actionassist.core;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Loader-independent macro state machine, advanced once per client tick.
@@ -40,8 +40,7 @@ public final class MacroEngine {
     static final int QUICK_CRAFT_END_EVEN_SPLIT = 2;
     private static final int COMPACT_INPUTS = 4;
 
-    private final MacroSettings settings;
-    private final Set<String> compactItems;
+    private final Supplier<MacroSettings> settings;
     private final Set<String> uncompactable = new HashSet<>();
     private final Map<String, Integer> compactedTotals = new HashMap<>();
     private final boolean[] reserved = new boolean[InventoryView.SIZE];
@@ -49,14 +48,15 @@ public final class MacroEngine {
     private final int[] depositedCounts = new int[InventoryView.SIZE];
 
     private Macro macro;
+    private Set<String> compactItems = Set.of();
     private Phase phase = Phase.RUNNING;
     private int phaseTicks;
     private boolean sneakTapDown;
     private boolean depositProgress;
 
-    public MacroEngine(MacroSettings settings) {
-        this.settings = Objects.requireNonNull(settings, "settings");
-        this.compactItems = Set.copyOf(settings.compactItems());
+    /** Reads {@code settings} at each start, so a running macro keeps the items it started with. */
+    public MacroEngine(Supplier<MacroSettings> settings) {
+        this.settings = settings;
     }
 
     /**
@@ -64,7 +64,6 @@ public final class MacroEngine {
      * macro. Slots occupied when a macro starts are reserved and never touched by it.
      */
     public void toggle(Macro requested, InventoryView inventory, Output output) {
-        Objects.requireNonNull(requested, "requested");
         if (macro == requested) {
             stop(output, Status.STOPPED);
             return;
@@ -85,6 +84,7 @@ public final class MacroEngine {
             output.status(Status.NOT_ENOUGH_SPACE, requested);
             return;
         }
+        compactItems = Set.copyOf(settings.get().compactItems());
         uncompactable.clear();
         compactedTotals.clear();
         sneakTapDown = false;
@@ -215,9 +215,6 @@ public final class MacroEngine {
 
     /** An item whose total did not fall has no 2x2 recipe here; stop retrying it for this run. */
     private void recordCompactionResults(InventoryView inventory) {
-        if (compactedTotals.isEmpty()) {
-            return;
-        }
         for (Map.Entry<String, Integer> entry : compactedTotals.entrySet()) {
             if (unreservedTotal(inventory, entry.getKey()) >= entry.getValue()) {
                 uncompactable.add(entry.getKey());
@@ -394,15 +391,7 @@ public final class MacroEngine {
     }
 
     public boolean isDepositing() {
-        return macro != null
-                && (phase == Phase.DEPOSIT_RELEASE
-                        || phase == Phase.DEPOSIT_OPEN
-                        || phase == Phase.DEPOSIT_TRANSFER
-                        || phase == Phase.DEPOSIT_VERIFY);
-    }
-
-    public MacroSettings settings() {
-        return settings;
+        return macro != null && phase != Phase.RUNNING && phase != Phase.SETTLE;
     }
 
     private enum Phase {

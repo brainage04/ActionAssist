@@ -10,7 +10,7 @@ The build collects all distributable jars in `build/libs`. Per-target outputs re
 ./gradlew --no-daemon test
 ```
 
-The loader-independent unit contracts cover the macro state machine (click rates, sneak taps, hotbar clearing, compaction clicks, deposits and their failure stops) and the settings file.
+The loader-independent unit contracts cover the macro state machine (click rates, sneak taps, hotbar clearing, compaction clicks, deposits and their failure stops) and the JSON settings file.
 
 ## Platform GameTest (every version and loader)
 
@@ -21,6 +21,8 @@ ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
 xvfb-run -a --server-args="-screen 0 1280x720x24" \
 ./gradlew --no-daemon platformGameTest
 ```
+
+The fixture `config/actionassist.json` lists vanilla items as pebbles and the player-list key as the vein-mining key, because that key has no gameplay effect while held. The scenario also runs `/actionassist config` through each loader's own client commands.
 
 Run a single target with `:<target><Loader>:runPlatformGameTest`, for example `:mc1211Fabric:runPlatformGameTest`. Reports are written to `run/platformGameTest/<version>-<loader>/actionassist-platform-report.properties`.
 

@@ -19,20 +19,17 @@ import net.minecraft.world.phys.Vec3;
 
 final class MinecraftMacroOutput implements MacroEngine.Output {
     private final Minecraft minecraft;
-    private final String veinMineKeyName;
     private final StatusMessages statusMessages;
 
     private boolean sneakPressed;
     private boolean veinPressed;
     private KeyMapping veinMineKey;
-    private boolean veinMineKeyResolved;
     private BlockPos depositContainer;
     private AbstractContainerMenu depositMenu;
     private boolean awaitingDepositMenu;
 
-    MinecraftMacroOutput(Minecraft minecraft, String veinMineKeyName, StatusMessages statusMessages) {
+    MinecraftMacroOutput(Minecraft minecraft, StatusMessages statusMessages) {
         this.minecraft = minecraft;
-        this.veinMineKeyName = veinMineKeyName;
         this.statusMessages = statusMessages;
     }
 
@@ -53,15 +50,14 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
 
     @Override
     public void setVeinKey(boolean down) {
-        KeyMapping mapping = veinMineKey();
-        if (mapping == null) {
+        if (veinMineKey == null) {
             return;
         }
         if (down) {
-            mapping.setDown(true);
+            veinMineKey.setDown(true);
             veinPressed = true;
         } else if (veinPressed) {
-            mapping.setDown(false);
+            veinMineKey.setDown(false);
             veinPressed = false;
         }
     }
@@ -147,22 +143,21 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
         depositContainer = position;
     }
 
-    /** The configured vein-mining key mapping, or {@code null} when no loaded mod registers it. */
-    KeyMapping veinMineKey() {
-        if (!veinMineKeyResolved) {
-            veinMineKeyResolved = true;
-            for (KeyMapping mapping : minecraft.options.keyMappings) {
-                if (mapping.getName().equals(veinMineKeyName)) {
-                    veinMineKey = mapping;
-                    break;
-                }
+    /**
+     * Picks the key the next macro holds, releasing the one before it.
+     *
+     * @return whether a loaded mod registers a key mapping with that name
+     */
+    boolean useVeinMineKey(String name) {
+        setVeinKey(false);
+        veinMineKey = null;
+        for (KeyMapping mapping : minecraft.options.keyMappings) {
+            if (mapping.getName().equals(name)) {
+                veinMineKey = mapping;
+                break;
             }
         }
-        return veinMineKey;
-    }
-
-    String veinMineKeyName() {
-        return veinMineKeyName;
+        return veinMineKey != null;
     }
 
     void release() {

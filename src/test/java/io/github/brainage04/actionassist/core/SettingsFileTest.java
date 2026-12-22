@@ -2,110 +2,119 @@ package io.github.brainage04.actionassist.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SettingsFileTest {
+    private static final MacroSettings CUSTOM =
+            new MacroSettings("key.veinminer", List.of("minecraft:clay_ball", "minecraft:snowball"), false);
+
+    @TempDir
+    private Path directory;
+
+    private final List<String> warnings = new ArrayList<>();
+
     @Test
-    void firstLaunchWritesLoadableDefaults(@TempDir Path temporaryDirectory) throws IOException {
-        Path configDirectory = temporaryDirectory.resolve("nested/config");
-        List<String> warnings = new ArrayList<>();
+    void firstLaunchWritesDefaultsAndLaterLaunchesReadWhatWasSaved() throws IOException {
+        Path configDirectory = directory.resolve("nested/config");
 
-        assertEquals(MacroSettings.defaults(), SettingsFile.load(configDirectory, warnings::add));
+        SettingsFile first = new SettingsFile(configDirectory, warnings::add);
+        assertEquals(MacroSettings.defaults(), first.settings());
+        assertEquals(MacroSettings.defaults(), new SettingsFile(configDirectory, warnings::add).settings());
 
-        Properties written = new Properties();
-        try (InputStream input = Files.newInputStream(configDirectory.resolve(SettingsFile.FILE_NAME))) {
-            written.load(input);
-        }
-        assertEquals("key.ftbultimine", written.getProperty("veinMineKey"));
-        assertEquals(String.join(",", MacroSettings.DEFAULT_COMPACT_ITEMS), written.getProperty("compactItems"));
-        assertEquals("true", written.getProperty("statusMessages"));
-        assertEquals(MacroSettings.defaults(), SettingsFile.load(configDirectory, warnings::add));
+        assertTrue(first.update(CUSTOM));
+        assertEquals(CUSTOM, new SettingsFile(configDirectory, warnings::add).settings());
         assertTrue(warnings.isEmpty());
     }
 
     @Test
-    void validPropertiesAreTrimmedAndBlankListEntriesSkipped(@TempDir Path configDirectory) throws IOException {
-        Files.writeString(
-                configDirectory.resolve(SettingsFile.FILE_NAME),
-                "veinMineKey= key.veinminer \ncompactItems= minecraft:clay_ball ,, minecraft:snowball,\n"
-                        + "statusMessages=FALSE\n");
-        List<String> warnings = new ArrayList<>();
+    void valuesAreTrimmedUnknownKeysIgnoredAndMissingKeysDefault() throws IOException {
+        write("""
+                {"vein_mine_key": " key.veinminer ",
+                 "compact_items": [" minecraft:clay_ball ", "minecraft:snowball"],
+                 "status_messages": false, "action": "attack"}
+                """);
+        assertEquals(CUSTOM, open().settings());
 
-        MacroSettings settings = SettingsFile.load(configDirectory, warnings::add);
-
-        assertEquals("key.veinminer", settings.veinMineKey());
-        assertEquals(List.of("minecraft:clay_ball", "minecraft:snowball"), settings.compactItems());
-        assertFalse(settings.statusMessages());
-        assertTrue(warnings.isEmpty());
-    }
-
-    @Test
-    void emptyCompactItemsDisablesCompaction(@TempDir Path configDirectory) throws IOException {
-        Files.writeString(configDirectory.resolve(SettingsFile.FILE_NAME), "compactItems=\n");
-
-        MacroSettings settings = SettingsFile.load(configDirectory, warning -> {});
-
-        assertEquals(List.of(), settings.compactItems());
-    }
-
-    @Test
-    void propertiesFromEarlierVersionsAreIgnoredAndMissingOnesDefault(@TempDir Path configDirectory)
-            throws IOException {
-        Files.writeString(
-                configDirectory.resolve(SettingsFile.FILE_NAME),
-                "action=attack\nactionsPerSecond=5\nsneakTapsPerSecond=8\nstatusMessages=false\n");
-        List<String> warnings = new ArrayList<>();
-
-        MacroSettings settings = SettingsFile.load(configDirectory, warnings::add);
-
-        assertEquals(MacroSettings.DEFAULT_VEIN_MINE_KEY, settings.veinMineKey());
-        assertEquals(MacroSettings.DEFAULT_COMPACT_ITEMS, settings.compactItems());
-        assertFalse(settings.statusMessages());
+        write("{\"compact_items\": []}");
+        assertEquals(MacroSettings.defaults().withCompactItems(List.of()), open().settings());
         assertTrue(warnings.isEmpty());
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "veinMineKey=",
-                "compactItems=pebble",
-                "compactItems=minecraft:",
-                "compactItems=:pebble",
-                "compactItems=a:b:c",
-                "statusMessages=maybe"
+                "",
+                "not json",
+                "[]",
+                "{\"status_messages\": true",
+                "{\"vein_mine_key\": \"\"}",
+                "{\"vein_mine_key\": 7}",
+                "{\"compact_items\": [\"pebble\"]}",
+                "{\"compact_items\": [\"minecraft:\"]}",
+                "{\"compact_items\": [\":pebble\"]}",
+                "{\"compact_items\": [\"a:b:c\"]}",
+                "{\"compact_items\": [\"\"]}",
+                "{\"compact_items\": \"minecraft:clay_ball\"}",
+                "{\"compact_items\": [3]}",
+                "{\"status_messages\": \"true\"}",
+                "{\"status_messages\": null}"
             })
-    void anyInvalidPropertyFallsBackToAllDefaults(String invalidProperty, @TempDir Path configDirectory)
-            throws IOException {
-        Files.writeString(
-                configDirectory.resolve(SettingsFile.FILE_NAME),
-                "statusMessages=false\n" + invalidProperty + "\n");
-        List<String> warnings = new ArrayList<>();
+    void aBrokenFileLeavesTheSettingsAloneAndIsNeverOverwritten(String content) throws IOException {
+        write(content);
 
-        assertEquals(MacroSettings.defaults(), SettingsFile.load(configDirectory, warnings::add));
+        SettingsFile atLaunch = open();
+        assertEquals(MacroSettings.defaults(), atLaunch.settings());
         assertEquals(1, warnings.size());
-        assertTrue(warnings.getFirst().startsWith("Could not load "));
+        assertFalse(atLaunch.update(CUSTOM));
+        assertEquals(CUSTOM, atLaunch.settings());
+        assertThrows(IOException.class, atLaunch::reload);
+        assertEquals(CUSTOM, atLaunch.settings());
+        assertEquals(content, Files.readString(atLaunch.path()));
+
+        write("{\"status_messages\": false}");
+        assertTrue(atLaunch.reload());
+        assertTrue(atLaunch.update(CUSTOM));
+        assertEquals(CUSTOM, open().settings());
     }
 
     @Test
-    void unwritableConfigPathWarnsAndUsesDefaults(@TempDir Path temporaryDirectory) throws IOException {
-        Path configDirectory = temporaryDirectory.resolve("not-a-directory");
-        Files.writeString(configDirectory, "occupied");
-        List<String> warnings = new ArrayList<>();
+    void reloadRecreatesAMissingFileWithDefaults() throws IOException {
+        SettingsFile file = open();
+        file.update(CUSTOM);
+        Files.delete(file.path());
 
-        assertEquals(MacroSettings.defaults(), SettingsFile.load(configDirectory, warnings::add));
+        assertFalse(file.reload());
+
+        assertEquals(MacroSettings.defaults(), file.settings());
+        assertEquals(MacroSettings.defaults(), open().settings());
+    }
+
+    @Test
+    void unwritableConfigPathWarnsAndUsesDefaults() throws IOException {
+        Path configDirectory = directory.resolve("not-a-directory");
+        Files.writeString(configDirectory, "occupied");
+
+        assertEquals(MacroSettings.defaults(), new SettingsFile(configDirectory, warnings::add).settings());
         assertEquals(1, warnings.size());
         assertTrue(warnings.getFirst().contains(configDirectory.resolve(SettingsFile.FILE_NAME).toString()));
+    }
+
+    private SettingsFile open() {
+        return new SettingsFile(directory, warnings::add);
+    }
+
+    private void write(String content) throws IOException {
+        Files.writeString(directory.resolve(SettingsFile.FILE_NAME), content);
     }
 }

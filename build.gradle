@@ -41,6 +41,9 @@ sourceSets {
 }
 
 dependencies {
+    // Minecraft ships Gson; 1.21.1, the oldest target, has 2.10.1.
+    compileOnly "com.google.code.gson:gson:2.10.1"
+    testImplementation "com.google.code.gson:gson:2.10.1"
     testImplementation platform("org.junit:junit-bom:5.13.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -53,26 +56,25 @@ test {
 jar.enabled = false
 
 ext.minecraftTargets = [
-        mc1211 : [minecraft: "1.21.1",  fabricApi: "0.116.14+1.21.1",  neoForge: "21.1.244",       neoForgeMinimum: "21.1.244",       java: 21],
-        mc1214 : [minecraft: "1.21.4",  fabricApi: "0.119.4+1.21.4",   neoForge: "21.4.157",       neoForgeMinimum: "21.4.157",       java: 21],
-        mc1215 : [minecraft: "1.21.5",  fabricApi: "0.125.3+1.21.5",   neoForge: "21.5.98",        neoForgeMinimum: "21.5.98",        java: 21],
-        mc1218 : [minecraft: "1.21.8",  fabricApi: "0.136.1+1.21.8",   neoForge: "21.8.54",        neoForgeMinimum: "21.8.54",        java: 21],
+        mc1211 : [minecraft: "1.21.1",  fabricApi: "0.116.19+1.21.1",  neoForge: "21.1.268",       neoForgeMinimum: "21.1.244",       java: 21],
+        mc1214 : [minecraft: "1.21.4",  fabricApi: "0.119.4+1.21.4",   neoForge: "21.4.161",       neoForgeMinimum: "21.4.157",       java: 21],
+        mc1215 : [minecraft: "1.21.5",  fabricApi: "0.128.2+1.21.5",   neoForge: "21.5.101",        neoForgeMinimum: "21.5.98",        java: 21],
+        mc1218 : [minecraft: "1.21.8",  fabricApi: "0.136.1+1.21.8",   neoForge: "21.8.57",        neoForgeMinimum: "21.8.54",        java: 21],
         mc12110: [minecraft: "1.21.10", fabricApi: "0.138.4+1.21.10",  neoForge: "21.10.64",       neoForgeMinimum: "21.10.64",       java: 21],
-        mc12111: [minecraft: "1.21.11", fabricApi: "0.141.5+1.21.11",  neoForge: "21.11.44",       neoForgeMinimum: "21.11.44",       java: 21],
-        mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.2+26.1.2",   neoForge: "26.1.2.87",       neoForgeMinimum: "26.1.2.87",       java: 25],
-        mc262  : [minecraft: "26.2",    fabricApi: "0.156.0+26.2",     neoForge: "26.2.0.88",       neoForgeMinimum: "26.2.0.88",       java: 25],
-        mc263  : [minecraft: "26.3",    fabricApi: "0.165.0+26.3",     neoForge: "26.3.0.99",       neoForgeMinimum: "26.3.0.99",       java: 25]
+        mc12111: [minecraft: "1.21.11", fabricApi: "0.141.7+1.21.11",  neoForge: "21.11.48",       neoForgeMinimum: "21.11.44",       java: 21],
+        mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.5+26.1.2",   neoForge: "26.1.2.130",       neoForgeMinimum: "26.1.2.87",       java: 25],
+        mc262  : [minecraft: "26.2",    fabricApi: "0.161.2+26.2",     neoForge: "26.2.0.95",       neoForgeMinimum: "26.2.0.88",       java: 25],
+        mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25]
 ]
 
 subprojects { targetProject ->
-    def matcher = (targetProject.name =~ /^(mc\d+)(Fabric|Neoforge)$/)
-    if (!matcher.matches()) {
-        throw new GradleException("Unexpected target project ${targetProject.path}")
-    }
-
-    def targetId = matcher.group(1)
-    def loader = matcher.group(2).toLowerCase()
+    // settings.gradle places each target project at targets/<target>/<loader>.
+    def loader = targetProject.projectDir.name
+    def targetId = targetProject.projectDir.parentFile.name
     def target = rootProject.minecraftTargets[targetId]
+    targetProject.ext.releaseTask = target.java == 25 ? "jar" : "remapJar"
+    targetProject.ext.platformReport = rootProject.file(
+            "run/platformGameTest/${target.minecraft}-${loader}/actionassist-platform-report.properties")
 
     def unobfuscated = target.java == 25
     def unobfuscatedFabric = loader == "fabric" && unobfuscated
@@ -100,18 +102,8 @@ subprojects { targetProject ->
         targetProject.ext.mod_side = "client"
         targetProject.ext.fabric_api_version = target.fabricApi
         targetProject.ext.minecraft_version = target.minecraft
-        targetProject.ext.java_version = target.java
         apply plugin: "io.github.brainage04.production-gametests"
         apply plugin: "io.github.brainage04.client-gametest-recorder"
-        if (targetProject.extensions.findByName("fabricModConventions") != null) {
-            fabricModConventions {
-                repositoriesEnabled.set(false)
-                javaEnabled.set(false)
-                sourcesJarEnabled.set(false)
-                resourceExpansionEnabled.set(false)
-                licenseJarEnabled.set(false)
-            }
-        }
     }
 
     group = rootProject.maven_group
@@ -172,11 +164,7 @@ subprojects { targetProject ->
                 gameTestJava += rootProject.file("src/gametest/fabric-production/java")
             }
             java.setSrcDirs(gameTestJava)
-            resources.setSrcDirs(loader == "fabric"
-                    ? [rootProject.file(productionClientGameTests
-                            ? "src/gametest/fabric-production/resources"
-                            : "src/gametest/fabric/resources")]
-                    : [])
+            resources.setSrcDirs(loader == "fabric" ? [rootProject.file("src/gametest/fabric/resources")] : [])
             if (!productionClientGameTests) {
                 compileClasspath += sourceSets.main.output + configurations.compileClasspath
                 runtimeClasspath += output + compileClasspath + configurations.runtimeClasspath
@@ -189,7 +177,7 @@ subprojects { targetProject ->
             modpack {
                 java.setSrcDirs([rootProject.file("src/gametest/neoforge-modpack/java")])
                 resources.setSrcDirs([])
-                compileClasspath += sourceSets.main.output + configurations.compileClasspath
+                compileClasspath += sourceSets.main.output + sourceSets.gametest.output + configurations.compileClasspath
                 runtimeClasspath += output + compileClasspath + configurations.runtimeClasspath
             }
         }
@@ -298,45 +286,23 @@ subprojects { targetProject ->
         }
     }
 
-    tasks.named("processResources") {
-        inputs.properties([
-                mod_id           : rootProject.mod_id,
-                mod_name         : rootProject.mod_name,
-                mod_version      : rootProject.mod_version,
-                minecraft_version: target.minecraft,
-                neoforge_minimum : target.neoForgeMinimum,
-                java_level       : target.java
-        ])
+    def metadata = [
+            mod_id           : rootProject.mod_id,
+            mod_name         : rootProject.mod_name,
+            mod_version      : rootProject.mod_version,
+            minecraft_version: target.minecraft,
+            neoforge_minimum : target.neoForgeMinimum,
+            java_level       : target.java
+    ]
+    tasks.withType(ProcessResources).configureEach {
+        inputs.properties(metadata)
         filesMatching(["fabric.mod.json", "META-INF/neoforge.mods.toml", "actionassist.mixins.json"]) {
-            expand(
-                    mod_id           : rootProject.mod_id,
-                    mod_name         : rootProject.mod_name,
-                    mod_version      : rootProject.mod_version,
-                    minecraft_version: target.minecraft,
-                    neoforge_minimum : target.neoForgeMinimum,
-                    java_level       : target.java
-            )
-        }
-    }
-    if (loader == "fabric") {
-        tasks.named("processGametestResources") {
-            inputs.properties([
-                    mod_id     : rootProject.mod_id,
-                    mod_name   : rootProject.mod_name,
-                    mod_version: rootProject.mod_version
-            ])
-            filesMatching("fabric.mod.json") {
-                expand(
-                        mod_id     : rootProject.mod_id,
-                        mod_name   : rootProject.mod_name,
-                        mod_version: rootProject.mod_version
-                )
-            }
+            expand(metadata)
         }
     }
     def preparePlatformGameTest = tasks.register("preparePlatformGameTest", Sync) {
         from rootProject.file("src/gametest/fixtures/platform")
-        if (loader == "neoforge" && targetId in ["mc1214", "mc1215"]) {
+        if (loader == "neoforge") {
             from rootProject.file("src/gametest/fixtures/platform-neoforge")
         }
         // Each 26.x release asks to back up and file-fix worlds saved by an earlier release, which
@@ -345,11 +311,11 @@ subprojects { targetProject ->
         into platformRunDir
         preserve {
             include "**"
-            exclude "saves/actionassist-platform/**", "config/actionassist.properties", "options.txt", "actionassist-platform-report.properties"
+            exclude "saves/actionassist-platform/**", "config/actionassist.json", "options.txt", "actionassist-platform-report.properties"
         }
     }
     tasks.matching { it.name == "runPlatformGameTest" }.configureEach { run ->
-        io.github.brainage04.minecraftmodconventions.gradle.production.ClientLaunchEnvironment.useX11(run)
+        io.github.brainage04.minecraftmodconventions.gradle.production.ClientLaunchEnvironment.selectVideoDriver(run)
         dependsOn preparePlatformGameTest
         timeout = java.time.Duration.ofMinutes(10)
     }
@@ -423,15 +389,7 @@ subprojects { targetProject ->
 
 tasks.register("collectReleaseArtifacts", Sync) {
     dependsOn subprojects.collect { it.tasks.named("build") }
-    from(subprojects.collect { targetProject ->
-        def matcher = (targetProject.name =~ /^(mc\d+)(Fabric|Neoforge)$/)
-        if (!matcher.matches()) {
-            throw new GradleException("Unexpected target project ${targetProject.path}")
-        }
-        def target = minecraftTargets[matcher.group(1)]
-        def releaseTask = target.java == 25 ? "jar" : "remapJar"
-        targetProject.tasks.named(releaseTask).flatMap { task -> task.archiveFile }
-    })
+    from(subprojects.collect { it.tasks.named(it.releaseTask).flatMap { task -> task.archiveFile } })
     into layout.buildDirectory.dir("libs")
 }
 
@@ -458,12 +416,7 @@ tasks.register("platformGameTest") {
         def previous = runTasks[index - 1]
         runTasks[index].configure { mustRunAfter previous }
     }
-    def reports = subprojects.collect { targetProject ->
-        def matcher = (targetProject.name =~ /^(mc\d+)(Fabric|Neoforge)$/)
-        matcher.matches()
-        def target = minecraftTargets[matcher.group(1)]
-        file("run/platformGameTest/${target.minecraft}-${matcher.group(2).toLowerCase()}/actionassist-platform-report.properties")
-    }
+    def reports = subprojects.collect { it.platformReport }
     doLast {
         def outcomes = reports.collect { reportFile ->
             if (!reportFile.exists()) {

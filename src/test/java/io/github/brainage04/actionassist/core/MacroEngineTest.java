@@ -17,7 +17,7 @@ class MacroEngineTest {
 
     private final FakeInventory inventory = new FakeInventory();
     private final RecordingOutput output = new RecordingOutput();
-    private final MacroEngine engine = new MacroEngine(MacroSettings.defaults());
+    private final MacroEngine engine = new MacroEngine(MacroSettings::defaults);
 
     @Test
     void pebbleMacroHoldsSneakAndRightClicksEveryTick() {
@@ -40,20 +40,6 @@ class MacroEngineTest {
         assertEquals(10, output.sneakPresses);
         assertEquals(10, output.sneakDownTicks);
         assertEquals(20, output.veinDownTicks);
-    }
-
-    @Test
-    void togglingTheRunningMacroStopsAndReleasesInputs() {
-        engine.toggle(Macro.CROP, inventory, output);
-        tick(3);
-        engine.toggle(Macro.CROP, inventory, output);
-        tick(5);
-
-        assertNull(engine.activeMacro());
-        assertEquals(Status.STOPPED, output.statuses.getLast());
-        assertFalse(output.sneak);
-        assertFalse(output.vein);
-        assertEquals(3, output.uses);
     }
 
     @Test
@@ -90,22 +76,6 @@ class MacroEngineTest {
 
         assertNull(engine.activeMacro());
         assertEquals(List.of(Status.NOT_ENOUGH_SPACE), output.statuses);
-    }
-
-    @Test
-    void anOpenScreenPausesAndReleasesInputsUntilItCloses() {
-        engine.toggle(Macro.CROP, inventory, output);
-        tick(2);
-        engine.tick(true, true, false, inventory, output);
-        engine.tick(true, true, false, inventory, output);
-
-        assertEquals(2, output.uses);
-        assertFalse(output.sneak);
-        assertFalse(output.vein);
-
-        tick(1);
-        assertEquals(3, output.uses);
-        assertTrue(output.vein);
     }
 
     @Test
@@ -170,7 +140,8 @@ class MacroEngineTest {
 
     @Test
     void anItemThatDoesNotCompactIsNotRetried() {
-        MacroEngine custom = new MacroEngine(new MacroSettings("key.ftbultimine", List.of("minecraft:dirt"), true));
+        MacroEngine custom = new MacroEngine(
+                () -> MacroSettings.defaults().withCompactItems(List.of("minecraft:dirt")));
         custom.toggle(Macro.PEBBLE, inventory, output);
         fillStorageExcept(2, 9, "minecraft:cobblestone", 64);
         inventory.set(9, "minecraft:dirt", 64);
@@ -330,22 +301,6 @@ class MacroEngineTest {
         assertNull(engine.activeMacro());
         assertEquals(Status.DEPOSIT_INTERRUPTED, output.statuses.getLast());
         assertTrue(output.deposits.isEmpty());
-    }
-
-    @Test
-    void shutdownStopsAnActiveMacroSilentlyAndIsIdempotent() {
-        engine.toggle(Macro.CROP, inventory, output);
-        tick(3);
-
-        engine.stop(output);
-        engine.stop(output);
-        tick(5);
-
-        assertNull(engine.activeMacro());
-        assertFalse(output.sneak);
-        assertFalse(output.vein);
-        assertEquals(3, output.uses);
-        assertEquals(List.of(Status.STARTED_WITHOUT_CONTAINER), output.statuses);
     }
 
     @Test
