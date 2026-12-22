@@ -276,6 +276,21 @@ class MacroEngineTest {
     }
 
     @Test
+    void aServerThatNeverAnswersStopsTheMacro() {
+        output.depositContainer = true;
+        output.awaitingServer = true;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
+
+        tick(MacroEngine.DEPOSIT_RELEASE_TICKS + MacroEngine.SERVER_SILENCE_TIMEOUT_TICKS);
+        assertEquals(Macro.CROP, engine.activeMacro());
+
+        tick(1);
+        assertNull(engine.activeMacro());
+        assertEquals(Status.DEPOSIT_UNREACHABLE, output.statuses.getLast());
+    }
+
+    @Test
     void aContainerThatNeverOpensStopsTheMacro() {
         output.depositContainer = true;
         engine.toggle(Macro.CROP, inventory, output);
@@ -468,6 +483,7 @@ class MacroEngineTest {
         private final List<Integer> deposits = new ArrayList<>();
         private final List<Status> statuses = new ArrayList<>();
         private boolean depositContainer;
+        private boolean awaitingServer;
         private boolean sneak;
         private boolean vein;
         private int sneakPresses;
@@ -528,7 +544,7 @@ class MacroEngineTest {
 
         @Override
         public boolean isAwaitingServer() {
-            return false;
+            return awaitingServer;
         }
 
         @Override

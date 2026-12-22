@@ -25,6 +25,8 @@ public final class MacroEngine {
     /** Ticks sneak is released before the deposit container is opened. */
     public static final int DEPOSIT_RELEASE_TICKS = 2;
     public static final int DEPOSIT_OPEN_TIMEOUT_TICKS = 40;
+    /** Minecraft drops a connection after 30 seconds of silence. */
+    public static final int SERVER_SILENCE_TIMEOUT_TICKS = 600;
     /** Ticks waited after the container opens for its contents to synchronise. */
     public static final int DEPOSIT_SYNC_TICKS = 2;
     /** Ticks waited after depositing before free space is measured. */
@@ -251,9 +253,8 @@ public final class MacroEngine {
     private void tickDepositOpen(boolean containerOpen, Output output) {
         if (containerOpen) {
             enter(Phase.DEPOSIT_TRANSFER);
-        } else if (output.isAwaitingServer()) {
-            phaseTicks = 0;
-        } else if (phaseTicks >= DEPOSIT_OPEN_TIMEOUT_TICKS) {
+        } else if (phaseTicks
+                >= (output.isAwaitingServer() ? SERVER_SILENCE_TIMEOUT_TICKS : DEPOSIT_OPEN_TIMEOUT_TICKS)) {
             stop(output, Status.DEPOSIT_UNREACHABLE);
         }
     }
