@@ -78,6 +78,7 @@ public final class PlatformScenario {
     private static final int PAUSE_AT_TICK = 200;
     static final int INVENTORY_PAUSE_TICKS = 20;
     private static final int PHASE_TIMEOUT_TICKS = 4_800;
+    private static final long SERVER_STALL_MILLIS = 50L * MacroEngine.DEPOSIT_OPEN_TIMEOUT_TICKS * 3 / 2;
     /** Ticks between key-switch steps, enough for a queued key click to reach the macro and take effect. */
     private static final int KEY_SWITCH_STEP_TICKS = 6;
     private static final String OTHER_VEIN_KEY = "key.advancements";
@@ -396,7 +397,11 @@ public final class PlatformScenario {
         check(engine.activeMacro() == Macro.PEBBLE,
                 "Expected the pebble macro to keep running; stopped after " + phaseTicks + " ticks, "
                         + pebblesGenerated + " pebbles, " + observer.deposits + " deposits");
+        int depositsBefore = observer.deposits;
         observer.observeInputs(minecraft, minecraft.options.keyPlayerList, observer.trackDeposits(engine));
+        if (depositsBefore == 0 && observer.deposits == 1) {
+            stallServer(minecraft);
+        }
         observer.observeHand(minecraft, engine);
         assertPebbleFiller(minecraft);
         if (pebblesGenerated < PEBBLE_TOTAL) {
@@ -684,6 +689,17 @@ public final class PlatformScenario {
                 equivalents.merge(entry.getKey(), entry.getValue(), Integer::sum);
             }
         }
+    }
+
+    /** Holds the server for longer than the macro waits for a container that does not open. */
+    private static void stallServer(Minecraft minecraft) {
+        minecraft.getSingleplayerServer().execute(() -> {
+            try {
+                Thread.sleep(SERVER_STALL_MILLIS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
     }
 
     private static void submitPebbleSetup(Minecraft minecraft) {
