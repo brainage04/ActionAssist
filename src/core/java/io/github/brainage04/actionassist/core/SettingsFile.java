@@ -131,7 +131,11 @@ public final class SettingsFile {
 
         Files.createDirectories(path.getParent());
         Path temporary = path.resolveSibling(FILE_NAME + ".tmp");
-        Files.writeString(temporary, GSON.toJson(object) + "\n");
-        Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+        try {
+            Files.writeString(temporary, GSON.toJson(object) + "\n");
+            Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 }

@@ -422,6 +422,7 @@ public final class PlatformScenario {
     private static void verifyPebble(Minecraft minecraft) {
         if (phaseTicks == 2) {
             check(ClientRuntime.engine().activeMacro() == null, "Expected the pebble key to stop the macro");
+            assertMacroStatus(minecraft, "stopped", "pebble");
             check(!minecraft.options.keyShift.isDown(), "Expected stopping to release sneak");
         }
         if (phaseTicks == 10) {
@@ -633,6 +634,8 @@ public final class PlatformScenario {
             ClientRuntime.shutdown();
             ClientRuntime.shutdown();
             check(ClientRuntime.engine().activeMacro() == null, "Expected shutdown to stop the macro");
+            // Shutdown stops without a message, so the start message is still the last one.
+            assertMacroStatus(minecraft, "started", "crop");
             check(!minecraft.options.keyShift.isDown(), "Expected shutdown to release sneak");
             check(!minecraft.options.keyPlayerList.isDown(), "Expected shutdown to release the vein key");
             report.setProperty("lifecycle.shutdownReleasedInputs", "true");
@@ -814,6 +817,11 @@ public final class PlatformScenario {
         check(targeted, "Expected the crosshair on the " + description + " at " + expected + ", found "
                 + (minecraft.hitResult instanceof BlockHitResult hit ? hit.getBlockPos() : minecraft.hitResult)
                 + " while " + minecraft.level.getBlockState(expected) + " is there; player at " + minecraft.player.position());
+    }
+
+    private static void assertMacroStatus(Minecraft minecraft, String status, String macro) {
+        assertActionBar(minecraft, Component.translatable(
+                "message.actionassist." + status, Component.translatable("message.actionassist.macro." + macro)));
     }
 
     /** The selection message must reach the action bar and nothing else, such as the player's name. */
