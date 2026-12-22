@@ -53,15 +53,15 @@ test {
 jar.enabled = false
 
 ext.minecraftTargets = [
-        mc1211 : [minecraft: "1.21.1",  fabricApi: "0.116.14+1.21.1",  neoForge: "21.1.244",       java: 21],
-        mc1214 : [minecraft: "1.21.4",  fabricApi: "0.119.4+1.21.4",   neoForge: "21.4.157",       java: 21],
-        mc1215 : [minecraft: "1.21.5",  fabricApi: "0.125.3+1.21.5",   neoForge: "21.5.98",        java: 21],
-        mc1218 : [minecraft: "1.21.8",  fabricApi: "0.136.1+1.21.8",   neoForge: "21.8.54",        java: 21],
-        mc12110: [minecraft: "1.21.10", fabricApi: "0.138.4+1.21.10",  neoForge: "21.10.64",       java: 21],
-        mc12111: [minecraft: "1.21.11", fabricApi: "0.141.5+1.21.11",  neoForge: "21.11.44",       java: 21],
-        mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.2+26.1.2",   neoForge: "26.1.2.87",       java: 25],
-        mc262  : [minecraft: "26.2",    fabricApi: "0.156.0+26.2",     neoForge: "26.2.0.88",       java: 25],
-        mc263  : [minecraft: "26.3",    fabricApi: "0.165.0+26.3",     neoForge: "26.3.0.99",       java: 25]
+        mc1211 : [minecraft: "1.21.1",  fabricApi: "0.116.14+1.21.1",  neoForge: "21.1.244",       neoForgeMinimum: "21.1.244",       java: 21],
+        mc1214 : [minecraft: "1.21.4",  fabricApi: "0.119.4+1.21.4",   neoForge: "21.4.157",       neoForgeMinimum: "21.4.157",       java: 21],
+        mc1215 : [minecraft: "1.21.5",  fabricApi: "0.125.3+1.21.5",   neoForge: "21.5.98",        neoForgeMinimum: "21.5.98",        java: 21],
+        mc1218 : [minecraft: "1.21.8",  fabricApi: "0.136.1+1.21.8",   neoForge: "21.8.54",        neoForgeMinimum: "21.8.54",        java: 21],
+        mc12110: [minecraft: "1.21.10", fabricApi: "0.138.4+1.21.10",  neoForge: "21.10.64",       neoForgeMinimum: "21.10.64",       java: 21],
+        mc12111: [minecraft: "1.21.11", fabricApi: "0.141.5+1.21.11",  neoForge: "21.11.44",       neoForgeMinimum: "21.11.44",       java: 21],
+        mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.2+26.1.2",   neoForge: "26.1.2.87",       neoForgeMinimum: "26.1.2.87",       java: 25],
+        mc262  : [minecraft: "26.2",    fabricApi: "0.156.0+26.2",     neoForge: "26.2.0.88",       neoForgeMinimum: "26.2.0.88",       java: 25],
+        mc263  : [minecraft: "26.3",    fabricApi: "0.165.0+26.3",     neoForge: "26.3.0.99",       neoForgeMinimum: "26.3.0.99",       java: 25]
 ]
 
 subprojects { targetProject ->
@@ -300,6 +300,7 @@ subprojects { targetProject ->
                 mod_name         : rootProject.mod_name,
                 mod_version      : rootProject.mod_version,
                 minecraft_version: target.minecraft,
+                neoforge_minimum : target.neoForgeMinimum,
                 java_level       : target.java
         ])
         filesMatching(["fabric.mod.json", "META-INF/neoforge.mods.toml", "actionassist.mixins.json"]) {
@@ -308,6 +309,7 @@ subprojects { targetProject ->
                     mod_name         : rootProject.mod_name,
                     mod_version      : rootProject.mod_version,
                     minecraft_version: target.minecraft,
+                    neoforge_minimum : target.neoForgeMinimum,
                     java_level       : target.java
             )
         }
