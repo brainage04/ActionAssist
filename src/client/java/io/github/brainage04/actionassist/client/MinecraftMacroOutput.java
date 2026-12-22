@@ -103,6 +103,11 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     }
 
     @Override
+    public boolean isAwaitingServer() {
+        return ((ServerAnswers) minecraft.level).actionassist$isAwaitingServer();
+    }
+
+    @Override
     public void closeContainer() {
         if (depositMenu != null && isDepositContainerOpen()) {
             minecraft.player.closeContainer();

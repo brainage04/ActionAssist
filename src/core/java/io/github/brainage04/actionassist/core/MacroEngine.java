@@ -251,6 +251,8 @@ public final class MacroEngine {
     private void tickDepositOpen(boolean containerOpen, Output output) {
         if (containerOpen) {
             enter(Phase.DEPOSIT_TRANSFER);
+        } else if (output.isAwaitingServer()) {
+            phaseTicks = 0;
         } else if (phaseTicks >= DEPOSIT_OPEN_TIMEOUT_TICKS) {
             stop(output, Status.DEPOSIT_UNREACHABLE);
         }
@@ -439,6 +441,9 @@ public final class MacroEngine {
 
         /** Interacts with the selected deposit container; {@code false} when none is selected. */
         boolean openDepositContainer();
+
+        /** Whether the server has yet to process the click that opens the deposit container. */
+        boolean isAwaitingServer();
 
         void closeContainer();
 

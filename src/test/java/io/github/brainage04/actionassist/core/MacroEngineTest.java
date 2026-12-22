@@ -527,6 +527,11 @@ class MacroEngineTest {
         }
 
         @Override
+        public boolean isAwaitingServer() {
+            return false;
+        }
+
+        @Override
         public void closeContainer() {
             closes++;
         }

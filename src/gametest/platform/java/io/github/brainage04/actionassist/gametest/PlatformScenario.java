@@ -36,6 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -738,7 +739,11 @@ public final class PlatformScenario {
             }
             level.setBlock(origin, Blocks.AIR.defaultBlockState(), 3);
             for (BlockPos crop : cropPositions()) {
-                level.setBlock(crop.below(), Blocks.FARMLAND.defaultBlockState(), 3);
+                // Dry farmland without a crop turns back into dirt at its next random tick.
+                level.setBlock(
+                        crop.below(),
+                        Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7),
+                        3);
             }
             Inventory inventory = player.getInventory();
             inventory.clearContent();
