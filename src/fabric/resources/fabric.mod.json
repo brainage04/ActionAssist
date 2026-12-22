@@ -3,7 +3,7 @@
   "id": "${mod_id}",
   "version": "${mod_version}",
   "name": "${mod_name}",
-  "description": "ActionAssist adds pebble and crop macros for the ATM10 To the Sky modpack.",
+  "description": "Adds pebble and crop macros for the ATM10 To the Sky modpack",
   "authors": ["brainage04"],
   "contact": {
     "homepage": "https://github.com/brainage04/ActionAssist",
