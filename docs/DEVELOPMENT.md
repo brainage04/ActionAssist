@@ -75,5 +75,3 @@ Launch a specific development client with configuration on demand to avoid initi
 This repo ships one Fabric jar and one NeoForge jar per Minecraft version. The shared two-jar release workflow cannot publish all 18 jars. The build names them `actionassist-<minecraft>-<loader>-<version>.jar` in `build/libs`. Its own `release.yml` builds every target on an annotated `vX.Y.Z` tag, fails if the tag does not match `mod_version` or a target's jar is missing, and attaches all jars to the GitHub release with the tag message as the notes. To release, set `mod_version` in `gradle.properties`, push the commit, then push the tag.
 
 Modrinth and CurseForge uploads are manual. Upload one Modrinth version per Minecraft version and loader, using the release's tag notes as the changelog. `.modrinth/project.json` holds the Modrinth categories and the client-only side support, and every version is marked `client_side=required` and `server_side=unsupported`.
-
-`todo.md` lists the open GameTest findings.
