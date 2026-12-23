@@ -1,5 +1,7 @@
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 
 plugins {
     id "java"
@@ -70,29 +72,61 @@ ext.minecraftTargets = [
         mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25]
 ]
 
-abstract class VirtualDisplays implements BuildService<BuildServiceParameters.None>, AutoCloseable {
-    private final Map<String, Process> servers = [:]
+abstract class VirtualDisplays implements BuildService<VirtualDisplays.Parameters>, AutoCloseable {
+    interface Parameters extends BuildServiceParameters {
+        DirectoryProperty getDirectory()
+    }
 
-    synchronized String take(String owner) {
-        def server = new ProcessBuilder("Xvfb", "-displayfd", "1", "-screen", "0", "1280x720x24", "-nolisten", "tcp")
+    private final List<Process> servers = []
+    private final List<Map<String, String>> free = []
+
+    /** The environment of a display that no other client uses. Only a client that failed keeps its display. */
+    synchronized Map<String, String> take() {
+        return free.empty ? start() : free.removeLast()
+    }
+
+    synchronized void release(Map<String, String> display) {
+        free.add(display)
+    }
+
+    private Map<String, String> start() {
+        def authority = new File(parameters.directory.get().asFile, "display-${servers.size()}.auth")
+        authority.parentFile.mkdirs()
+        authority.delete()
+        Files.createFile(authority.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        def cookie = UUID.randomUUID().toString().replace("-", "")
+        // The server accepts the cookie of any entry. Its own number is known only once it runs.
+        allow(authority, ":0", cookie)
+        def server = new ProcessBuilder("Xvfb", "-displayfd", "1", "-screen", "0", "1280x720x24", "-nolisten", "tcp",
+                "-auth", authority.path)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()
-        servers[owner] = server
+        servers.add(server)
         def number = server.inputReader().readLine()
         if (number == null) {
-            throw new GradleException("Xvfb did not start for ${owner}")
+            throw new GradleException("Xvfb did not start")
         }
-        return ":${number}"
+        allow(authority, ":${number}", cookie)
+        return [DISPLAY: ":${number}".toString(), XAUTHORITY: authority.path]
+    }
+
+    private static void allow(File authority, String display, String cookie) {
+        def xauth = new ProcessBuilder("xauth", "-f", authority.path, "add", display, ".", cookie).inheritIO().start()
+        if (xauth.waitFor() != 0) {
+            throw new GradleException("xauth could not write ${authority}")
+        }
     }
 
     @Override
     synchronized void close() {
-        servers.values().each { it.destroy() }
+        servers.each { it.destroy() }
     }
 }
 
+def platformClients = providers.gradleProperty("platformGameTestClients").map { it as int }.getOrElse(1)
 def platformDisplays = gradle.sharedServices.registerIfAbsent("platformDisplays", VirtualDisplays) {
-    maxParallelUsages = providers.gradleProperty("platformGameTestClients").map { it as int }.orElse(1)
+    maxParallelUsages = platformClients
+    parameters.directory = layout.buildDirectory.dir("platform-displays")
 }
 
 subprojects { targetProject ->
@@ -348,9 +382,15 @@ subprojects { targetProject ->
         dependsOn preparePlatformGameTest
         timeout = java.time.Duration.ofMinutes(10)
         usesService(platformDisplays)
-        // Every client needs a display of its own: the game pauses when another window takes the focus.
-        doFirst {
-            environment "DISPLAY", platformDisplays.get().take(path)
+        if (platformClients > 1) {
+            def display = null
+            doFirst {
+                display = platformDisplays.get().take()
+                environment display
+            }
+            doLast {
+                platformDisplays.get().release(display)
+            }
         }
     }
     if (productionClientGameTests) {
