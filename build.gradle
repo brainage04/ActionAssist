@@ -1,3 +1,6 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+
 plugins {
     id "java"
     id "dev.architectury.loom" version "${architectury_loom_version}" apply false
@@ -66,6 +69,31 @@ ext.minecraftTargets = [
         mc262  : [minecraft: "26.2",    fabricApi: "0.161.2+26.2",     neoForge: "26.2.0.95",       neoForgeMinimum: "26.2.0.88",       java: 25],
         mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25]
 ]
+
+abstract class VirtualDisplays implements BuildService<BuildServiceParameters.None>, AutoCloseable {
+    private final Map<String, Process> servers = [:]
+
+    synchronized String take(String owner) {
+        def server = new ProcessBuilder("Xvfb", "-displayfd", "1", "-screen", "0", "1280x720x24", "-nolisten", "tcp")
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+        servers[owner] = server
+        def number = server.inputReader().readLine()
+        if (number == null) {
+            throw new GradleException("Xvfb did not start for ${owner}")
+        }
+        return ":${number}"
+    }
+
+    @Override
+    synchronized void close() {
+        servers.values().each { it.destroy() }
+    }
+}
+
+def platformDisplays = gradle.sharedServices.registerIfAbsent("platformDisplays", VirtualDisplays) {
+    maxParallelUsages = providers.gradleProperty("platformGameTestClients").map { it as int }.orElse(1)
+}
 
 subprojects { targetProject ->
     // settings.gradle places each target project at targets/<target>/<loader>.
@@ -318,6 +346,11 @@ subprojects { targetProject ->
         io.github.brainage04.minecraftmodconventions.gradle.production.ClientLaunchEnvironment.selectVideoDriver(run)
         dependsOn preparePlatformGameTest
         timeout = java.time.Duration.ofMinutes(10)
+        usesService(platformDisplays)
+        // Every client needs a display of its own: the game pauses when another window takes the focus.
+        doFirst {
+            environment "DISPLAY", platformDisplays.get().take(path)
+        }
     }
     if (productionClientGameTests) {
         [(developmentDir): "runClientGameTest", (productionDir): "runProductionClientGameTest"].each { dir, runTask ->
@@ -405,17 +438,13 @@ project(":mc263Fabric").tasks.matching {
     }
 }
 
-// Runs the same platform scenario on every Minecraft version and loader, one client at a time, and
+// Runs the same platform scenario on every Minecraft version and loader, platformGameTestClients at a time, and
 // requires every target to report the same outcome. Run it under a display (e.g. xvfb-run).
 tasks.register("platformGameTest") {
     group = "verification"
     description = "Runs the platform client GameTest on every target and compares the reports."
     def runTasks = subprojects.collect { it.tasks.named("runPlatformGameTest") }
     dependsOn runTasks
-    for (int index = 1; index < runTasks.size(); index++) {
-        def previous = runTasks[index - 1]
-        runTasks[index].configure { mustRunAfter previous }
-    }
     def reports = subprojects.collect { it.platformReport }
     doLast {
         def outcomes = reports.collect { reportFile ->
