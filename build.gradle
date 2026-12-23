@@ -265,6 +265,7 @@ subprojects { targetProject ->
                 name "Action Assist Platform GameTest (${platformTarget})"
                 source sourceSets.gametest
                 runDir platformRunDir.absolutePath
+                vmArg "-Xmx2G"
                 property "actionassist.platformGameTest", "true"
                 property "actionassist.platformTarget", platformTarget
                 programArgs "--quickPlaySingleplayer", "actionassist-platform"
