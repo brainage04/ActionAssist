@@ -24,6 +24,8 @@ xvfb-run -a --server-args="-screen 0 1280x720x24" \
 
 The fixture `config/actionassist.json` lists vanilla items as pebbles and the player-list key as the vein-mining key, because that key has no gameplay effect while held. The scenario also runs `/actionassist config` through each loader's own client commands.
 
+One client runs at a time. `-PplatformGameTestClients=3` runs three side by side, each on a virtual display of its own, and needs about 8 GB of memory.
+
 Run a single target with `:<target><Loader>:runPlatformGameTest`, for example `:mc1211Fabric:runPlatformGameTest`. Reports are written to `run/platformGameTest/<version>-<loader>/actionassist-platform-report.properties`.
 
 Build and GameTest tasks can share one Gradle invocation. Shared asset downloads and modpack runtime extraction are ordered before the runs that use them. The build workflow runs all client GameTests in one task graph so Gradle checks these producer-consumer dependencies.
