@@ -80,7 +80,7 @@ abstract class VirtualDisplays implements BuildService<VirtualDisplays.Parameter
     private final List<Process> servers = []
     private final List<Map<String, String>> free = []
 
-    /** The environment of a display that no other client uses. Only a client that failed keeps its display. */
+    /** The environment of a display that no other client uses. */
     synchronized Map<String, String> take() {
         return free.empty ? start() : free.removeLast()
     }
@@ -111,7 +111,11 @@ abstract class VirtualDisplays implements BuildService<VirtualDisplays.Parameter
     }
 
     private static void allow(File authority, String display, String cookie) {
-        def xauth = new ProcessBuilder("xauth", "-f", authority.path, "add", display, ".", cookie).inheritIO().start()
+        def xauth = new ProcessBuilder("xauth", "-f", authority.path, "source", "-")
+                .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start()
+        xauth.outputWriter().withCloseable { it.write("add ${display} . ${cookie}\n") }
         if (xauth.waitFor() != 0) {
             throw new GradleException("xauth could not write ${authority}")
         }
@@ -383,13 +387,16 @@ subprojects { targetProject ->
         timeout = java.time.Duration.ofMinutes(10)
         usesService(platformDisplays)
         if (platformClients > 1) {
-            def display = null
-            doFirst {
-                display = platformDisplays.get().take()
-                environment display
-            }
+            def launch = new ArrayList(actions)
+            actions = []
             doLast {
-                platformDisplays.get().release(display)
+                def display = platformDisplays.get().take()
+                environment display
+                try {
+                    launch.each { it.execute(run) }
+                } finally {
+                    platformDisplays.get().release(display)
+                }
             }
         }
     }
