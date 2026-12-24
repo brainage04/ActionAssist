@@ -18,6 +18,7 @@
   "message.actionassist.vein_key_missing": "No key mapping named %s is registered; the vein-mining key will not be held",
   "message.actionassist.container_selected": "Deposit container set to %s, %s, %s",
   "message.actionassist.container_cleared": "Deposit container cleared",
+  "message.actionassist.settings_failed": "Could not load %s, using the default settings: %s. Fix it and run /actionassist config reload",
   "message.actionassist.container_invalid": "Look at a container to select it for deposits",
   "command.actionassist.config.value": "%s: %s",
   "command.actionassist.config.changed": "%s set to %s",

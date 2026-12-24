@@ -4,7 +4,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Shows ActionAssist messages on the action bar through the target version's {@link ActionBar}. */
+/** Shows ActionAssist messages on the action bar through the target version's {@link PlayerMessages}. */
 final class StatusMessages {
     private final Minecraft minecraft;
     private final BooleanSupplier enabled;
@@ -18,6 +18,6 @@ final class StatusMessages {
         if (!enabled.getAsBoolean() || minecraft.player == null) {
             return;
         }
-        ActionBar.show(minecraft.player, Component.translatable(translationKey, arguments));
+        PlayerMessages.actionBar(minecraft.player, Component.translatable(translationKey, arguments));
     }
 }

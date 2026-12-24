@@ -7,6 +7,7 @@ import io.github.brainage04.actionassist.core.SettingsFile;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -39,6 +40,14 @@ public final class ClientRuntime {
         if (!connected && wasConnected) {
             output.release();
             output.setDepositContainer(null);
+        }
+        if (connected && !wasConnected && settingsFile.launchFailure() != null) {
+            PlayerMessages.chat(
+                    minecraft.player,
+                    Component.translatable(
+                            "message.actionassist.settings_failed",
+                            SettingsFile.FILE_NAME,
+                            settingsFile.launchFailure()));
         }
         wasConnected = connected;
 

@@ -28,6 +28,7 @@ public final class SettingsFile {
     private final Path path;
     private MacroSettings settings = MacroSettings.defaults();
     private boolean broken;
+    private String launchFailure;
 
     /** Loads the file, or creates it with the defaults. On failure the defaults stay in effect. */
     public SettingsFile(Path configDirectory, Consumer<String> warningSink) {
@@ -35,12 +36,18 @@ public final class SettingsFile {
         try {
             reload();
         } catch (IOException exception) {
+            launchFailure = exception.getMessage();
             warningSink.accept("Could not load " + path + ": " + exception.getMessage() + "; using defaults");
         }
     }
 
     public Path path() {
         return path;
+    }
+
+    /** Why the file did not load at launch, or {@code null} when it did or has been reloaded since. */
+    public String launchFailure() {
+        return launchFailure;
     }
 
     public MacroSettings settings() {
@@ -72,6 +79,7 @@ public final class SettingsFile {
             broken = false;
             settings = MacroSettings.defaults();
             write();
+            launchFailure = null;
             return false;
         }
         broken = true;
@@ -81,6 +89,7 @@ public final class SettingsFile {
             throw new IOException(exception.getMessage(), exception);
         }
         broken = false;
+        launchFailure = null;
         return true;
     }
 
