@@ -17,6 +17,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -156,6 +157,12 @@ public final class ActionAssistShowcase {
                     }
                 },
                 () -> {
+                    for (final Item pebble : PackStandIn.PEBBLES) {
+                        ClientGameTestStages.allowItemDetour(
+                                this.context,
+                                BuiltInRegistries.ITEM.getKey(pebble).toString(),
+                                "The macro collects pebbles first and crafts them later");
+                    }
                     press(this.context, PEBBLE_KEY);
                     this.awaitServer(player -> this.deposited(player) > 0);
                     this.context.waitFor(client -> client.gui.screen() == null, SCREEN_TIMEOUT_TICKS);

@@ -32,7 +32,7 @@ final class PackStandIn {
     static final int FIELD_RADIUS = 2;
     static final int FIELD_SIZE = (2 * FIELD_RADIUS + 1) * (2 * FIELD_RADIUS + 1);
 
-    private static final List<Item> PEBBLES =
+    static final List<Item> PEBBLES =
             List.of(Items.CLAY_BALL, Items.SNOWBALL, Items.QUARTZ, Items.AMETHYST_SHARD, Items.HONEYCOMB);
 
     private static volatile BlockPos dirt;
