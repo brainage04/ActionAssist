@@ -22,6 +22,7 @@ jobs:
             25
       - uses: gradle/actions/setup-gradle@v4
       - name: Build every Minecraft and loader target
+        id: build
         run: ./gradlew --no-daemon build
       - name: Install EGL for the SDL client under Xvfb
         run: |
@@ -40,7 +41,7 @@ jobs:
           :mc263Fabric:runProductionClientGameTest
           :mc1211Neoforge:runClientGameTest
       - name: Run the platform GameTest on every target, three clients at once
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env: *client
         run: >-
           xvfb-run -a --server-args="-screen 0 1280x720x24"
