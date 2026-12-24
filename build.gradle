@@ -263,6 +263,12 @@ subprojects { targetProject ->
             includeServer.set(false)
             clientRunDir.fileValue(productionDir)
         }
+        sourceSets {
+            recording {
+                java.setSrcDirs([rootProject.file("src/recording/java")])
+                resources.setSrcDirs([])
+            }
+        }
     }
 
     loom {

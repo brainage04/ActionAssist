@@ -69,7 +69,7 @@ public final class PlatformScenario {
             Items.AMETHYST_BLOCK, Items.AMETHYST_SHARD,
             Items.HONEYCOMB_BLOCK, Items.HONEYCOMB);
     private static final int PEBBLE_RUN = 8;
-    static final int PEBBLE_BATCHES = 5;
+    private static final int PEBBLE_BATCHES = 5;
     private static final int PEBBLE_BATCH_SIZE = PEBBLES.size() * PEBBLE_RUN;
     private static final int PEBBLE_TOTAL = PEBBLE_BATCH_SIZE * PEBBLE_BATCHES;
     private static final int PEBBLE_FREE_MAIN_SLOTS = 6;
@@ -77,7 +77,7 @@ public final class PlatformScenario {
     static final int MAX_HAND_BLOCKED_TICKS = 12;
     private static final int MIN_CROP_TICKS = 400;
     private static final int PAUSE_AT_TICK = 200;
-    static final int INVENTORY_PAUSE_TICKS = 20;
+    private static final int INVENTORY_PAUSE_TICKS = 20;
     private static final int PHASE_TIMEOUT_TICKS = 4_800;
     private static final long SERVER_STALL_MILLIS = 50L * MacroEngine.DEPOSIT_OPEN_TIMEOUT_TICKS * 3 / 2;
     /** Ticks between key-switch steps, enough for a queued key click to reach the macro and take effect. */
@@ -124,14 +124,6 @@ public final class PlatformScenario {
         System.setProperty(TARGET_PROPERTY, target);
         standalone = false;
         active = true;
-    }
-
-    static boolean completedPebbleBatch(int batch) {
-        return pebblesGenerated >= batch * PEBBLE_BATCH_SIZE;
-    }
-
-    static boolean cropsStarted() {
-        return phase.ordinal() >= Phase.PLANT_CROPS.ordinal();
     }
 
     public static boolean finished() {

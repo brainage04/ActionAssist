@@ -48,7 +48,6 @@ Starting one macro while the other runs switches to it.
 - Every listed Minecraft version has both a Fabric and a NeoForge artifact, and artifact names include the Minecraft version and loader
 - Do not install the mod on a dedicated server, because it contains client-only automation and input code
 - The macros automate the pack's mechanics and do not add pebble drops, crop growth or vein harvesting themselves
-- The `F6` default can conflict with debug controls, so rebind it under Options > Controls > Key Binds > ActionAssist if needed
 
 ## Documentation
 

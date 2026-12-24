@@ -49,7 +49,7 @@ ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
 ./gradlew --no-daemon --configure-on-demand :mc263Fabric:runProductionClientGameTest
 ```
 
-Record the packaged scenario with `:mc263Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
+Record the showcase film in `src/recording` with `:mc263Fabric:recordClientGameTest`. It plays vanilla stand-ins for the pack's mechanics, because the recorder needs Minecraft 26.3. Video, metadata, and the retained run workspace are written below `build/recordings`.
 
 ## ATM10 To the Sky GameTest (real mods)
 
