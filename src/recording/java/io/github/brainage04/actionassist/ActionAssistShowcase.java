@@ -59,6 +59,7 @@ public final class ActionAssistShowcase {
     // The vignette starts fully dark on joining and fades by 1% a tick (Hud.java:1057).
     private static final int VIGNETTE_FADE_TICKS = 300;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
+    private static final double HORIZON = 100.0D;
     private static final int RENDER_IDLE_TICKS = 5;
     private static final int SCENE_SETTLE_TICKS = 8;
     private static final int SNEAK_TICKS = 4;
@@ -186,7 +187,17 @@ public final class ActionAssistShowcase {
         }
     }
 
+    /** A chunk is first drawn when the camera turns to it, so it turns once before the film. */
+    private void drawAround() {
+        final Vec3 eye = this.context.computeOnClient(client -> client.player.getEyePosition());
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            ClientGameTestPlayerActions.lookAt(this.context, eye.relative(side, HORIZON));
+            ClientGameTestWaits.waitForWholeView(this.context, RENDER_IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        }
+    }
+
     private void film() {
+        this.drawAround();
         this.scene(
                 "pebble_by_hand",
                 "Pebbles by hand",
