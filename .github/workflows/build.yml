@@ -27,8 +27,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libegl-mesa0
-      - name: Run every client GameTest in one task graph
-        env:
+      - name: Run the client GameTests of the newest version and the modpack
+        env: &client
           ALSOFT_DRIVERS: "null"
           GTR_RECORDING_MANAGED_XVFB: "true"
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -39,7 +39,12 @@ jobs:
           :mc263Fabric:runClientGameTest
           :mc263Fabric:runProductionClientGameTest
           :mc1211Neoforge:runClientGameTest
-          platformGameTest
+      - name: Run the platform GameTest on every target, three clients at once
+        if: ${{ !cancelled() }}
+        env: *client
+        run: >-
+          xvfb-run -a --server-args="-screen 0 1280x720x24"
+          ./gradlew --no-daemon --continue platformGameTest -PplatformGameTestClients=3
       - uses: actions/upload-artifact@v4
         with:
           name: action-assist-jars
