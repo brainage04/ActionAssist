@@ -22,30 +22,24 @@ jobs:
             25
       - uses: gradle/actions/setup-gradle@v4
       - name: Build every Minecraft and loader target
-        id: build
         run: ./gradlew --no-daemon build
       - name: Install EGL for the SDL client under Xvfb
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libegl-mesa0
-      - name: Run the client GameTests of the newest version and the modpack
-        env: &client
+      - name: Run every client GameTest in one task graph
+        env:
           ALSOFT_DRIVERS: "null"
           GTR_RECORDING_MANAGED_XVFB: "true"
           LIBGL_ALWAYS_SOFTWARE: "1"
           SDL_VIDEO_FORCE_EGL: "1"
         run: >-
           xvfb-run -a --server-args="-screen 0 1280x720x24"
-          ./gradlew --no-daemon --no-parallel --continue
+          ./gradlew --no-daemon --continue
           :mc263Fabric:runClientGameTest
           :mc263Fabric:runProductionClientGameTest
           :mc1211Neoforge:runClientGameTest
-      - name: Run the platform GameTest on every target, three clients at once
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        env: *client
-        run: >-
-          xvfb-run -a --server-args="-screen 0 1280x720x24"
-          ./gradlew --no-daemon --continue platformGameTest -PplatformGameTestClients=3
+          platformGameTest -PplatformGameTestClients=3
       - uses: actions/upload-artifact@v4
         with:
           name: action-assist-jars

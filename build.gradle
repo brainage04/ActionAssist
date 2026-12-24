@@ -486,6 +486,18 @@ project(":mc263Fabric").tasks.matching {
     }
 }
 
+// These clients share the caller's display, so they run one after another, and the platform clients start after them.
+def singleClients = [
+        ":mc263Fabric:runClientGameTest",
+        ":mc263Fabric:runProductionClientGameTest",
+        ":mc1211Neoforge:runClientGameTest"
+]
+subprojects { targetProject ->
+    targetProject.tasks.matching { it.name == "runPlatformGameTest" || it.path in singleClients }.configureEach { task ->
+        mustRunAfter singleClients.takeWhile { it != task.path }
+    }
+}
+
 // Runs the same platform scenario on every Minecraft version and loader, platformGameTestClients at a time, and
 // requires every target to report the same outcome. Run it under a display (e.g. xvfb-run).
 tasks.register("platformGameTest") {
