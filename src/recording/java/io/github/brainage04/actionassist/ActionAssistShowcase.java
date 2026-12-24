@@ -167,9 +167,7 @@ public final class ActionAssistShowcase {
     }
 
     private static void give(final Player player, final ItemStack stack) {
-        if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
-        }
+        player.getInventory().add(stack);
     }
 
     /** Each sneak grows the field by one stage, as Squat Grow does in the pack. */
