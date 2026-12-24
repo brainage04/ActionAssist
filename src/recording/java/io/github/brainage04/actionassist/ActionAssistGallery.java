@@ -1,20 +1,16 @@
 package io.github.brainage04.actionassist;
 
-import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
-import io.github.brainage04.minecraftmodconventions.GalleryCamp;
 import io.github.brainage04.minecraftmodconventions.GalleryKit;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +28,6 @@ public final class ActionAssistGallery implements FabricClientGameTest {
     private static final GalleryView HILLTOP = new GalleryView(-10.5D, 120.0D, -290.5D, 131.6F, 20.0F);
     private static final GalleryView MEADOW = new GalleryView(-1903.5D, 94.0D, 1704.5D, 96.4F, 20.0F);
 
-    private static final int ITEM_NAME_TICKS = 45;
     private static final int PEBBLE_TICKS = 30;
     private static final int RESULT_TICKS = 10;
     private static final int DEPOSIT_TIMEOUT_TICKS = 2400;
@@ -120,16 +115,8 @@ public final class ActionAssistGallery implements FabricClientGameTest {
         final BlockPos feet = BlockPos.containing(view.position());
         final BlockPos chest = feet.relative(ahead, 3).relative(ahead.getClockWise(), 1);
         final boolean isField = view == MEADOW;
-        this.gallery.onServer(viewer -> {
-            kit(fullSlots).equip(viewer);
-            view.place(viewer);
-        });
-        this.gallery.look(view, CameraType.FIRST_PERSON);
-        this.gallery.settle();
-        this.gallery.onServer(viewer -> {
+        this.gallery.arrive(view, kit(fullSlots), viewer -> {
             final ServerLevel level = viewer.level();
-            view.place(viewer);
-            GalleryCamp.levelGround(level, feet.relative(ahead, 3), level.getBlockState(feet.below()));
             if (isField) {
                 PackStandIn.placeField(level, feet.relative(ahead, 3));
             } else {
@@ -143,9 +130,6 @@ public final class ActionAssistGallery implements FabricClientGameTest {
             }
             PackStandIn.restartPebbles();
         });
-        this.gallery.settle();
-        this.gallery.context().waitTicks(ITEM_NAME_TICKS);
-        ClientGameTestCommands.clearChat(this.gallery.context());
         return chest;
     }
 
