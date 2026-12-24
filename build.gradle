@@ -180,6 +180,10 @@ subprojects { targetProject ->
     }
 
     repositories {
+        if (providers.gradleProperty("useLocalConventions").map { it.toBoolean() }.getOrElse(false)
+                && !providers.gradleProperty("fabricTestLane").isPresent()) {
+            maven { url = rootProject.file("../MinecraftModConventions/build/local-repo") }
+        }
         maven { url = "https://maven.architectury.dev/" }
         maven { url = "https://maven.neoforged.net/releases/" }
         maven { url = "https://maven.fabricmc.net/" }
