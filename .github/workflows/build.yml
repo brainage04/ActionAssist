@@ -35,11 +35,11 @@ jobs:
           SDL_VIDEO_FORCE_EGL: "1"
         run: >-
           xvfb-run -a --server-args="-screen 0 1280x720x24"
-          ./gradlew --no-daemon --no-parallel --continue
+          ./gradlew --no-daemon --continue
           :mc263Fabric:runClientGameTest
           :mc263Fabric:runProductionClientGameTest
           :mc1211Neoforge:runClientGameTest
-          platformGameTest
+          platformGameTest -PplatformGameTestClients=3
       - uses: actions/upload-artifact@v4
         with:
           name: action-assist-jars
