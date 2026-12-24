@@ -5,10 +5,13 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -60,6 +63,7 @@ public final class ActionAssistShowcase {
     private static final int VIGNETTE_FADE_TICKS = 300;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final double HORIZON = 100.0D;
+    private static final Pattern NUMBERED_NAME = Pattern.compile("ATM10|\\bF\\d+\\b");
     private static final int RENDER_IDLE_TICKS = 5;
     private static final int SCENE_SETTLE_TICKS = 8;
     private static final int SNEAK_TICKS = 4;
@@ -319,7 +323,13 @@ public final class ActionAssistShowcase {
         ClientGameTestCommands.clearChat(this.context);
         final String id = "actionassist." + name;
         ClientGameTestStages.markStage(id);
-        ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
+        final Matcher name = NUMBERED_NAME.matcher(title + " " + subtitle);
+        if (name.find()) {
+            FilmMeasurements.showNamedStep(
+                    this.context, id, title, subtitle, "", name.group(), "The name of the modpack or the key");
+        } else {
+            ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
+        }
         play.run();
         ClientGameTestStages.endStage(this.context, id);
     }
