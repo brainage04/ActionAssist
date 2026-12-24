@@ -1,9 +1,9 @@
 {
   "key.categories.actionassist": "ActionAssist",
   "key.category.actionassist.keys": "ActionAssist",
-  "key.actionassist.pebble_macro": "Toggle pebble macro",
-  "key.actionassist.crop_macro": "Toggle crop macro",
-  "key.actionassist.select_container": "Select deposit container",
+  "key.actionassist.pebble_macro": "Toggle Pebble Macro",
+  "key.actionassist.crop_macro": "Toggle Crop Macro",
+  "key.actionassist.select_container": "Select Deposit Container",
   "message.actionassist.macro.pebble": "Pebble macro",
   "message.actionassist.macro.crop": "Crop macro",
   "message.actionassist.started": "%s: started",
