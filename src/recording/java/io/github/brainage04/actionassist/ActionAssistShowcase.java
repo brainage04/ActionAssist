@@ -6,6 +6,8 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -63,6 +65,7 @@ public final class ActionAssistShowcase {
     private final ClientGameTestContext context;
     private final TestSingleplayerContext world;
     private final BlockPos chest;
+    private final List<String> faults = new ArrayList<>();
 
     private ActionAssistShowcase(final ClientGameTestContext context, final TestSingleplayerContext world) {
         this.context = context;
@@ -78,6 +81,7 @@ public final class ActionAssistShowcase {
             context.waitTicks(VIGNETTE_FADE_TICKS);
             ClientGameTestRecorder.startRecording(context);
             showcase.film();
+            check(showcase.faults.isEmpty(), String.join("\n", showcase.faults));
         } finally {
             ClientGameTestRecorder.stopRecording(context);
         }
@@ -157,12 +161,8 @@ public final class ActionAssistShowcase {
                     }
                 },
                 () -> {
-                    for (final Item pebble : PackStandIn.PEBBLES) {
-                        ClientGameTestStages.allowItemDetour(
-                                this.context,
-                                BuiltInRegistries.ITEM.getKey(pebble).toString(),
-                                "The macro collects pebbles first and crafts them later");
-                    }
+                    this.allowDetours(PackStandIn.PEBBLES, "The macro collects pebbles first and crafts them later");
+                    this.allowDetours(PackStandIn.COMPACTED, "The macro crafts blocks first and deposits them later");
                     press(this.context, PEBBLE_KEY);
                     this.awaitServer(player -> this.deposited(player) > 0);
                     this.context.waitFor(client -> client.gui.screen() == null, SCREEN_TIMEOUT_TICKS);
@@ -213,6 +213,13 @@ public final class ActionAssistShowcase {
                 });
     }
 
+    private void allowDetours(final List<Item> items, final String reason) {
+        for (final Item item : items) {
+            ClientGameTestStages.allowItemDetour(
+                    this.context, BuiltInRegistries.ITEM.getKey(item).toString(), reason);
+        }
+    }
+
     private Vec3 atDirt() {
         return Vec3.atBottomCenterOf(PackStandIn.dirt()).add(1.0D, 0.0D, 2.4D);
     }
@@ -241,8 +248,17 @@ public final class ActionAssistShowcase {
         } else {
             ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
         }
-        play.run();
-        ClientGameTestStages.endStage(this.context, id);
+        this.collectFault(id, play);
+        this.collectFault(id, () -> ClientGameTestStages.endStage(this.context, id));
+    }
+
+    /** A run takes long, so it reports the faults of every scene together. */
+    private void collectFault(final String id, final Runnable step) {
+        try {
+            step.run();
+        } catch (final AssertionError fault) {
+            this.faults.add(id + ": " + fault.getMessage());
+        }
     }
 
     /** Puts the player in place with an empty inventory, looking at {@code target}. */
