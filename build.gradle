@@ -267,11 +267,10 @@ subprojects { targetProject ->
             includeServer.set(false)
             clientRunDir.fileValue(productionDir)
         }
-        sourceSets {
-            recording {
-                java.setSrcDirs([rootProject.file("src/recording/java")])
-                resources.setSrcDirs([])
-            }
+        // The plugin makes this source set after the project is evaluated, in the target's own folder.
+        afterEvaluate {
+            sourceSets.recording.java.setSrcDirs([rootProject.file("src/recording/java")])
+            sourceSets.recording.resources.setSrcDirs([])
         }
     }
 
