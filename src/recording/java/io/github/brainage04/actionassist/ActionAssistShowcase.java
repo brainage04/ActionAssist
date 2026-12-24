@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The showcase film. {@link PackStandIn} plays the part of ATM10 To the Sky, the macros are the mod's own.
  */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class ActionAssistShowcase {
     static final String PEBBLE_KEY = "key.actionassist.pebble_macro";
     static final String CROP_KEY = "key.actionassist.crop_macro";
@@ -132,6 +132,12 @@ public final class ActionAssistShowcase {
                             "A pebble in the hand must stop the next click"));
                 });
         this.scene(
+                "container",
+                "Choose a chest",
+                "F6 selects the chest you look at",
+                player -> this.place(player, this.atDirt(), this.chest),
+                () -> press(this.context, SELECT_KEY));
+        this.scene(
                 "pebble_macro",
                 "Pebble macro",
                 "One press sneaks, clicks and keeps your hand empty. Another press stops it",
@@ -144,12 +150,6 @@ public final class ActionAssistShowcase {
                             count(player.getInventory(), Items.CLAY_BALL) == PackStandIn.PEBBLE_RUN,
                             "The macro must keep collecting pebbles"));
                 });
-        this.scene(
-                "container",
-                "Choose a chest",
-                "F6 selects the chest you look at",
-                player -> this.place(player, this.atDirt(), this.chest),
-                () -> press(this.context, SELECT_KEY));
         this.scene(
                 "deposit",
                 "Compact and deposit",
