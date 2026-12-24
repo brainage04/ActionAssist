@@ -323,10 +323,10 @@ public final class ActionAssistShowcase {
         ClientGameTestCommands.clearChat(this.context);
         final String id = "actionassist." + name;
         ClientGameTestStages.markStage(id);
-        final Matcher name = NUMBERED_NAME.matcher(title + " " + subtitle);
-        if (name.find()) {
+        final Matcher numbered = NUMBERED_NAME.matcher(title + " " + subtitle);
+        if (numbered.find()) {
             FilmMeasurements.showNamedStep(
-                    this.context, id, title, subtitle, "", name.group(), "The name of the modpack or the key");
+                    this.context, id, title, subtitle, "", numbered.group(), "The name of the modpack or the key");
         } else {
             ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
         }
