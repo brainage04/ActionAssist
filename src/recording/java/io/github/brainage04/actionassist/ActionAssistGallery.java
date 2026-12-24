@@ -1,15 +1,20 @@
 package io.github.brainage04.actionassist;
 
+import io.github.brainage04.actionassist.client.ClientRuntime;
+import io.github.brainage04.actionassist.core.SettingsFile;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.GalleryKit;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.Difficulty;
@@ -21,14 +26,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
-/** Takes the three store pictures while the macros really run. {@link PackStandIn} plays the modpack's part. */
+/** Takes the two store pictures while the macros really run. {@link PackStandIn} plays the modpack's part. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class ActionAssistGallery implements FabricClientGameTest {
     // The places are picked for the clearing-frozen-peak-ring world in gallery-worlds.json.
     private static final GalleryView HILLTOP = new GalleryView(-10.5D, 120.0D, -290.5D, 131.6F, 20.0F);
     private static final GalleryView MEADOW = new GalleryView(-1903.5D, 94.0D, 1704.5D, 96.4F, 20.0F);
 
-    private static final int PEBBLE_TICKS = 30;
+    /** Does nothing for a player in survival, so holding it changes no picture. */
+    private static final String STAND_IN_KEY = "key.spectatorOutlines";
+
     private static final int RESULT_TICKS = 10;
     private static final int DEPOSIT_TIMEOUT_TICKS = 2400;
     private static final int DEPOSITED_BLOCKS = 12;
@@ -41,29 +48,38 @@ public final class ActionAssistGallery implements FabricClientGameTest {
     @Override
     public void runTest(final ClientGameTestContext context) {
         PackStandIn.register();
+        context.runOnClient(_ -> useStandIns());
         // film-setting: nothing may attack the viewer while a macro runs
         NaturalGallery.run(context, Difficulty.PEACEFUL, _ -> HILLTOP, this::takePictures);
+    }
+
+    /** The settings that a player of the modpack does not need, because it has these keys and items. */
+    private static void useStandIns() {
+        final SettingsFile file = ClientRuntime.settingsFile();
+        try {
+            file.update(file.settings()
+                    .withVeinMineKey(STAND_IN_KEY)
+                    .withCompactItems(PackStandIn.PEBBLES.stream()
+                            .map(item -> BuiltInRegistries.ITEM.getKey(item).toString())
+                            .toList()));
+        } catch (final IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     private void takePictures(final NaturalGallery session) {
         this.gallery = session;
         final ClientGameTestContext context = session.context();
-        if (session.wants("01-pebble-macro")) {
-            this.startPebbles(0);
-            context.waitTicks(PEBBLE_TICKS);
-            session.capture("01-pebble-macro");
-            ActionAssistShowcase.press(context, ActionAssistShowcase.PEBBLE_KEY);
-        }
-        if (session.wants("02-crop-macro")) {
+        if (session.wants("01-crop-macro")) {
             this.arrive(MEADOW, 0);
             ClientGameTestPlayerActions.lookAt(context, Vec3.atCenterOf(PackStandIn.field()));
             ActionAssistShowcase.press(context, ActionAssistShowcase.CROP_KEY);
             context.waitFor(client -> isRipe(client.level.getBlockState(PackStandIn.field())));
-            session.capture("02-crop-macro");
+            session.capture("01-crop-macro");
             ActionAssistShowcase.press(context, ActionAssistShowcase.CROP_KEY);
         }
-        if (session.wants("03-compact-and-deposit")) {
-            final BlockPos chest = this.startPebbles(FULL_SLOTS);
+        if (session.wants("02-compact-and-deposit")) {
+            final BlockPos chest = this.startPebbles();
             this.awaitDeposit(chest);
             context.waitFor(client -> client.gui.screen() == null);
             ActionAssistShowcase.press(context, ActionAssistShowcase.PEBBLE_KEY);
@@ -72,7 +88,7 @@ public final class ActionAssistGallery implements FabricClientGameTest {
             ClientGameTestPlayerActions.useOnBlock(context, chest);
             context.waitForScreen(ContainerScreen.class);
             context.waitTicks(RESULT_TICKS);
-            session.capture("03-compact-and-deposit");
+            session.capture("02-compact-and-deposit");
         }
     }
 
@@ -81,9 +97,9 @@ public final class ActionAssistGallery implements FabricClientGameTest {
     }
 
     /** Selects the chest and starts the macro on the dirt beside it. */
-    private BlockPos startPebbles(final int fullSlots) {
+    private BlockPos startPebbles() {
         final ClientGameTestContext context = this.gallery.context();
-        final BlockPos chest = this.arrive(HILLTOP, fullSlots);
+        final BlockPos chest = this.arrive(HILLTOP, FULL_SLOTS);
         ClientGameTestPlayerActions.lookAt(context, Vec3.atCenterOf(chest));
         ActionAssistShowcase.press(context, ActionAssistShowcase.SELECT_KEY);
         ClientGameTestPlayerActions.lookAt(context, Vec3.atCenterOf(PackStandIn.dirt()));

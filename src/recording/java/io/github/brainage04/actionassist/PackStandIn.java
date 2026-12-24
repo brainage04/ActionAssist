@@ -1,9 +1,10 @@
 package io.github.brainage04.actionassist;
 
+import io.github.brainage04.actionassist.client.ClientRuntime;
 import java.util.List;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -102,7 +103,7 @@ final class PackStandIn {
         if (!(level.getBlockState(pos).getBlock() instanceof CropBlock)) {
             return false;
         }
-        final boolean isVein = Minecraft.getInstance().options.keyPlayerList.isDown();
+        final boolean isVein = KeyMapping.get(ClientRuntime.settingsFile().settings().veinMineKey()).isDown();
         boolean harvested = false;
         for (final BlockPos crop : crops()) {
             final BlockState state = level.getBlockState(crop);
