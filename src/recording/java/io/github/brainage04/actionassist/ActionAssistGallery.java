@@ -74,7 +74,8 @@ public final class ActionAssistGallery implements FabricClientGameTest {
             this.arrive(MEADOW, 0);
             ClientGameTestPlayerActions.lookAt(context, Vec3.atCenterOf(PackStandIn.field()));
             ActionAssistShowcase.press(context, ActionAssistShowcase.CROP_KEY);
-            context.waitFor(client -> isRipe(client.level.getBlockState(PackStandIn.field())));
+            context.waitFor(client -> client.player.getInventory().countItem(Items.WHEAT) >= PackStandIn.FIELD_SIZE
+                    && isAlmostRipe(client.level.getBlockState(PackStandIn.field())));
             session.capture("01-crop-macro");
             ActionAssistShowcase.press(context, ActionAssistShowcase.CROP_KEY);
         }
@@ -92,8 +93,9 @@ public final class ActionAssistGallery implements FabricClientGameTest {
         }
     }
 
-    private static boolean isRipe(final BlockState state) {
-        return state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
+    /** The macro harvests ripe wheat within a tick, so no picture could show it. */
+    private static boolean isAlmostRipe(final BlockState state) {
+        return state.getBlock() instanceof CropBlock crop && crop.getAge(state) == crop.getMaxAge() - 1;
     }
 
     /** Selects the chest and starts the macro on the dirt beside it. */
