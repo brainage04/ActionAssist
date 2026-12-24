@@ -75,11 +75,11 @@ public final class ActionAssistShowcase {
 
     public static void run(final ClientGameTestContext context) {
         PackStandIn.register();
+        ClientGameTestRecorder.startRecording(context);
         try (final TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getServer().runOnServer(ActionAssistShowcase::buildYard);
             final ActionAssistShowcase showcase = new ActionAssistShowcase(context, world);
             context.waitTicks(VIGNETTE_FADE_TICKS);
-            ClientGameTestRecorder.startRecording(context);
             showcase.film();
             check(showcase.faults.isEmpty(), String.join("\n", showcase.faults));
         } finally {
