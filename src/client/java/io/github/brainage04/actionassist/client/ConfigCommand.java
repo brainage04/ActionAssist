@@ -17,7 +17,9 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 
 /** The {@code /actionassist config} client command, independent of the loader's command source. */
@@ -124,7 +126,7 @@ public final class ConfigCommand<S> {
     private int addItem(S source, String item) {
         List<String> items = new ArrayList<>(settings().compactItems());
         if (items.contains(item)) {
-            return fail(source, "item_present", item);
+            return fail(source, "item_present", itemName(item));
         }
         if (!MacroSettings.isItemId(item)) {
             return fail(source, "invalid_item", item);
@@ -135,7 +137,7 @@ public final class ConfigCommand<S> {
 
     private int removeItem(S source, String item) {
         List<String> items = new ArrayList<>(settings().compactItems());
-        return items.remove(item) ? changeItems(source, items) : fail(source, "item_absent", item);
+        return items.remove(item) ? changeItems(source, items) : fail(source, "item_absent", itemName(item));
     }
 
     private int changeItems(S source, List<String> items) {
@@ -212,16 +214,33 @@ public final class ConfigCommand<S> {
     private static Component value(String setting) {
         return switch (setting) {
             case SettingsFile.VEIN_MINE_KEY ->
-                    Component.translatable(settings().veinMineKey());
+                    Language.getInstance().has(settings().veinMineKey())
+                            ? withId(Component.translatable(settings().veinMineKey()), settings().veinMineKey())
+                            : Component.literal(settings().veinMineKey());
             case SettingsFile.COMPACT_ITEMS ->
                     settings().compactItems().isEmpty()
                             ? Component.translatable(TRANSLATIONS + "none")
-                            : Component.literal(String.join(", ", settings().compactItems()));
+                            : ComponentUtils.formatList(
+                                    settings().compactItems().stream().map(ConfigCommand::itemName).toList(),
+                                    Component.literal(", "));
             case SettingsFile.STATUS_MESSAGES ->
                     settings().statusMessages()
                             ? Component.literal("On").withStyle(ChatFormatting.GREEN)
                             : Component.literal("Off").withStyle(ChatFormatting.RED);
             default -> throw new IllegalArgumentException("Unknown setting " + setting);
         };
+    }
+
+    /** An item of a mod that is not installed has only its id. */
+    private static Component itemName(String id) {
+        return BuiltInRegistries.ITEM.stream()
+                .filter(item -> String.valueOf(BuiltInRegistries.ITEM.getKey(item)).equals(id))
+                .findFirst()
+                .map(item -> withId(item.getDefaultInstance().getHoverName(), id))
+                .orElseGet(() -> Component.literal(id));
+    }
+
+    private static Component withId(Component name, String id) {
+        return name.copy().append(" (" + id + ")");
     }
 }

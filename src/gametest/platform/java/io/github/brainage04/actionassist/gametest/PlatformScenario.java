@@ -1,7 +1,10 @@
 package io.github.brainage04.actionassist.gametest;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.actionassist.ActionAssist;
 import io.github.brainage04.actionassist.client.ClientRuntime;
+import io.github.brainage04.actionassist.client.ConfigCommand;
 import io.github.brainage04.actionassist.client.ScreenAccess;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
@@ -25,6 +28,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -294,7 +298,40 @@ public final class PlatformScenario {
         minecraft.player.connection.sendCommand("actionassist config " + arguments);
     }
 
-    private static void configCommands(Minecraft minecraft) throws IOException {
+    /** The answer as the player reads it, with the colour in front of each part. */
+    private static String answer(String arguments) throws CommandSyntaxException {
+        StringBuilder answer = new StringBuilder();
+        CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
+        dispatcher.register(ConfigCommand.create((source, message) -> {
+            String colour = "";
+            for (Component part : message.toFlatList(Style.EMPTY)) {
+                String next = "<" + part.getStyle().getColor() + ">";
+                answer.append(next.equals(colour) ? "" : next).append(part.getString());
+                colour = next;
+            }
+        }));
+        dispatcher.execute("actionassist config " + arguments, new Object());
+        return answer.toString();
+    }
+
+    private static void checkAnswer(String arguments, String expected) throws CommandSyntaxException {
+        String answer = answer(arguments);
+        check(answer.equals("<gray>[ActionAssist] " + expected),
+                "Expected config " + arguments + " to answer \"" + expected + "\", found \"" + answer + "\"");
+    }
+
+    private static void configAnswers() throws CommandSyntaxException {
+        checkAnswer("status_messages", "Status Messages: <red>Off");
+        checkAnswer("compact_items", "Compacted Items: <white>Dirt (minecraft:dirt)");
+        checkAnswer("compact_items add minecraft:dirt", "<red>Dirt (minecraft:dirt) is already a compacted item");
+        checkAnswer("status_messages enable", "<green>Status Messages set to On");
+        checkAnswer("status_messages disable", "<green>Status Messages set to <red>Off");
+        String all = answer("vein_mine_key") + answer("reload");
+        check(all.lines().count() == 4 && all.split("ActionAssist").length == 3,
+                "Expected one label above each answer, found " + all);
+    }
+
+    private static void configCommands(Minecraft minecraft) throws IOException, CommandSyntaxException {
         SettingsFile settings = ClientRuntime.settingsFile();
         String original = Files.readString(settings.path());
         MacroSettings fixture = settings.settings();
@@ -307,6 +344,7 @@ public final class PlatformScenario {
         check(settings.settings().equals(changed), "Expected the config commands to apply at once, found " + settings.settings());
         settings.reload();
         check(settings.settings().equals(changed), "Expected the config commands to be saved, found " + settings.settings());
+        configAnswers();
 
         Files.writeString(settings.path(), "{broken");
         config(minecraft, "reload");

@@ -23,9 +23,9 @@ ActionAssist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26
 - `F6` - selects or clears the deposit container you are looking at
 
 - `/actionassist config [status]` - shows every setting
-- `/actionassist config vein_mine_key [status]` - shows the vein-mining key mapping name
+- `/actionassist config vein_mine_key [status]` - shows the vein-mining key with its key mapping name
 - `/actionassist config vein_mine_key <key mapping name>` - sets it
-- `/actionassist config compact_items [status]` - shows the compacted item ids
+- `/actionassist config compact_items [status]` - shows the compacted items with their ids
 - `/actionassist config compact_items add <item>`, `/actionassist config compact_items remove <item>` - adds or removes one item id
 - `/actionassist config compact_items clear` - disables compaction
 - `/actionassist config status_messages [status]` - shows whether status messages are on
