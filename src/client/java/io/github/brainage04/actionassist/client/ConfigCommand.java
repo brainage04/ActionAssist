@@ -38,138 +38,37 @@ public final class ConfigCommand<S> {
     }
 
     private LiteralArgumentBuilder<S> build() {
-        return literal(ActionAssist.MOD_ID)
-                .then(
-                        shown("config", context -> showAll(context.getSource()))
-                                .then(
-                                        setting(SettingsFile.VEIN_MINE_KEY)
-                                                .then(
-                                                        RequiredArgumentBuilder.<S, String>argument(
-                                                                        KEY,
-                                                                        StringArgumentType.word())
-                                                                .suggests(
-                                                                        (context, builder) ->
-                                                                                SharedSuggestionProvider
-                                                                                        .suggest(
-                                                                                                Arrays
-                                                                                                        .stream(
-                                                                                                                Minecraft
-                                                                                                                        .getInstance()
-                                                                                                                        .options
-                                                                                                                        .keyMappings)
-                                                                                                        .map(
-                                                                                                                KeyMapping
-                                                                                                                        ::getName),
-                                                                                                builder))
-                                                                .executes(
-                                                                        context ->
-                                                                                change(
-                                                                                        context
-                                                                                                .getSource(),
-                                                                                        SettingsFile
-                                                                                                .VEIN_MINE_KEY,
-                                                                                        settings()
-                                                                                                .withVeinMineKey(
-                                                                                                        StringArgumentType
-                                                                                                                .getString(
-                                                                                                                        context,
-                                                                                                                        KEY))))))
-                                .then(
-                                        setting(SettingsFile.COMPACT_ITEMS)
-                                                .then(
-                                                        literal("add")
-                                                                .then(
-                                                                        RequiredArgumentBuilder
-                                                                                .<S, String>
-                                                                                        argument(
-                                                                                                ITEM,
-                                                                                                StringArgumentType
-                                                                                                        .greedyString())
-                                                                                .suggests(
-                                                                                        (context,
-                                                                                                builder) ->
-                                                                                                SharedSuggestionProvider
-                                                                                                        .suggestResource(
-                                                                                                                BuiltInRegistries
-                                                                                                                        .ITEM
-                                                                                                                        .keySet(),
-                                                                                                                builder))
-                                                                                .executes(
-                                                                                        context ->
-                                                                                                addItem(
-                                                                                                        context
-                                                                                                                .getSource(),
-                                                                                                        StringArgumentType
-                                                                                                                .getString(
-                                                                                                                        context,
-                                                                                                                        ITEM)
-                                                                                                                .strip()))))
-                                                .then(
-                                                        literal("remove")
-                                                                .then(
-                                                                        RequiredArgumentBuilder
-                                                                                .<S, String>
-                                                                                        argument(
-                                                                                                ITEM,
-                                                                                                StringArgumentType
-                                                                                                        .greedyString())
-                                                                                .suggests(
-                                                                                        (context,
-                                                                                                builder) ->
-                                                                                                SharedSuggestionProvider
-                                                                                                        .suggest(
-                                                                                                                settings()
-                                                                                                                        .compactItems(),
-                                                                                                                builder))
-                                                                                .executes(
-                                                                                        context ->
-                                                                                                removeItem(
-                                                                                                        context
-                                                                                                                .getSource(),
-                                                                                                        StringArgumentType
-                                                                                                                .getString(
-                                                                                                                        context,
-                                                                                                                        ITEM)
-                                                                                                                .strip()))))
-                                                .then(
-                                                        literal("clear")
-                                                                .executes(
-                                                                        context ->
-                                                                                changeItems(
-                                                                                        context
-                                                                                                .getSource(),
-                                                                                        List
-                                                                                                .of()))))
-                                .then(
-                                        setting(SettingsFile.STATUS_MESSAGES)
-                                                .then(
-                                                        literal("enable")
-                                                                .executes(
-                                                                        context ->
-                                                                                changeMessages(
-                                                                                        context
-                                                                                                .getSource(),
-                                                                                        true)))
-                                                .then(
-                                                        literal("disable")
-                                                                .executes(
-                                                                        context ->
-                                                                                changeMessages(
-                                                                                        context
-                                                                                                .getSource(),
-                                                                                        false)))
-                                                .then(
-                                                        literal("toggle")
-                                                                .executes(
-                                                                        context ->
-                                                                                changeMessages(
-                                                                                        context
-                                                                                                .getSource(),
-                                                                                        !settings()
-                                                                                                .statusMessages()))))
-                                .then(
-                                        literal("reload")
-                                                .executes(context -> reload(context.getSource()))));
+        return literal(ActionAssist.MOD_ID).then(shown("config", context -> showAll(context.getSource()))
+                .then(setting(SettingsFile.VEIN_MINE_KEY)
+                        .then(RequiredArgumentBuilder.<S, String>argument(KEY, StringArgumentType.word())
+                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(Minecraft.getInstance().options.keyMappings)
+                                                .map(KeyMapping::getName),
+                                        builder))
+                                .executes(context -> change(
+                                        context.getSource(),
+                                        SettingsFile.VEIN_MINE_KEY,
+                                        settings().withVeinMineKey(StringArgumentType.getString(context, KEY))))))
+                .then(setting(SettingsFile.COMPACT_ITEMS)
+                        .then(literal("add").then(RequiredArgumentBuilder.<S, String>argument(
+                                        ITEM, StringArgumentType.greedyString())
+                                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
+                                        BuiltInRegistries.ITEM.keySet(), builder))
+                                .executes(context -> addItem(
+                                        context.getSource(), StringArgumentType.getString(context, ITEM).strip()))))
+                        .then(literal("remove").then(RequiredArgumentBuilder.<S, String>argument(
+                                        ITEM, StringArgumentType.greedyString())
+                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                        settings().compactItems(), builder))
+                                .executes(context -> removeItem(
+                                        context.getSource(), StringArgumentType.getString(context, ITEM).strip()))))
+                        .then(literal("clear").executes(context -> changeItems(context.getSource(), List.of()))))
+                .then(setting(SettingsFile.STATUS_MESSAGES)
+                        .then(literal("enable").executes(context -> changeMessages(context.getSource(), true)))
+                        .then(literal("disable").executes(context -> changeMessages(context.getSource(), false)))
+                        .then(literal("toggle").executes(context -> changeMessages(
+                                context.getSource(), !settings().statusMessages()))))
+                .then(literal("reload").executes(context -> reload(context.getSource()))));
     }
 
     private LiteralArgumentBuilder<S> literal(String name) {
@@ -204,9 +103,9 @@ public final class ConfigCommand<S> {
                 .append(row(SettingsFile.STATUS_MESSAGES));
     }
 
-    /** A grey name with its value. */
     private static MutableComponent row(String setting) {
-        return Component.translatable(TRANSLATIONS + "value", name(setting), value(setting))
+        Component value = Component.empty().append(value(setting)).withStyle(ChatFormatting.WHITE);
+        return Component.translatable(TRANSLATIONS + "value", name(setting), value)
                 .withStyle(ChatFormatting.GRAY);
     }
 
@@ -313,13 +212,11 @@ public final class ConfigCommand<S> {
     private static Component value(String setting) {
         return switch (setting) {
             case SettingsFile.VEIN_MINE_KEY ->
-                    Component.translatable(settings().veinMineKey())
-                            .withStyle(ChatFormatting.WHITE);
+                    Component.translatable(settings().veinMineKey());
             case SettingsFile.COMPACT_ITEMS ->
                     settings().compactItems().isEmpty()
-                            ? text(ChatFormatting.WHITE, "none")
-                            : Component.literal(String.join(", ", settings().compactItems()))
-                                    .withStyle(ChatFormatting.WHITE);
+                            ? Component.translatable(TRANSLATIONS + "none")
+                            : Component.literal(String.join(", ", settings().compactItems()));
             case SettingsFile.STATUS_MESSAGES ->
                     settings().statusMessages()
                             ? Component.literal("On").withStyle(ChatFormatting.GREEN)
