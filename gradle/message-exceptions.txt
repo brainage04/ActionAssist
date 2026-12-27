@@ -1,0 +1,1 @@
+RAW_ID | ^\[ActionAssist\] Not changed: not an id is not an item id like minecraft:clay_ball$ | The invalid input test shows the item ID format players need to enter.
