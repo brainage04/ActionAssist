@@ -27,7 +27,7 @@ def recordingHostEntry = providers.environmentVariable("GTR_RECORDING_DISPLAY_FI
 def recordingDisplayProvider = providers.gradleProperty("recordingDisplay")
         .orElse(providers.environmentVariable("GTR_RECORDING_DISPLAY"))
         .orElse(recordingHostEntry.map { it[0] })
-        .orElse("")
+        .orElse(io.github.brainage04.minecraftmodconventions.gradle.production.ClientLaunchEnvironment.OFFSCREEN)
         .map { it.strip() }
 def expectedRendererProvider = recordingHostEntry.map { it.size() > 1 ? it[1].strip() : "" }.orElse("")
 
