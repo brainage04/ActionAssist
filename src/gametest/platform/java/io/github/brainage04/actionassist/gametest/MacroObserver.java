@@ -4,6 +4,10 @@ import io.github.brainage04.actionassist.client.ScreenAccess;
 import io.github.brainage04.actionassist.core.MacroEngine;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** Counts what one macro run does to the player's inputs, one client tick at a time. */
 final class MacroObserver {
@@ -15,6 +19,10 @@ final class MacroObserver {
     int sneakPresses;
     int veinTicks;
     private boolean wasDepositing;
+    private float originalYaw;
+    private float originalPitch;
+    private boolean sawChest;
+    private boolean sawMenu;
     private boolean sneakWasDown;
     private int handBlockedTicks;
 
@@ -26,11 +34,28 @@ final class MacroObserver {
      *
      * @return whether this tick belongs to a deposit
      */
-    boolean trackDeposits(MacroEngine engine) {
+    boolean trackDeposits(Minecraft minecraft, MacroEngine engine, BlockPos chest) {
         boolean depositing = engine.isDepositing();
         boolean depositJustEnded = wasDepositing && !depositing;
         if (depositing && !wasDepositing) {
             deposits++;
+            originalYaw = minecraft.player.getYRot();
+            originalPitch = minecraft.player.getXRot();
+            sawChest = false;
+            sawMenu = false;
+        }
+        if (depositing) {
+            if (ScreenAccess.currentScreen(minecraft) instanceof ContainerScreen) {
+                PlatformScenario.check(sawChest, "Chest opened without first looking at it");
+                sawMenu = true;
+            } else if (minecraft.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK && chest.equals(hit.getBlockPos())) {
+                sawChest = true;
+            }
+        } else if (depositJustEnded) {
+            PlatformScenario.check(sawMenu, "Deposit ended without a visible chest screen");
+            PlatformScenario.check(minecraft.player.getYRot() == originalYaw && minecraft.player.getXRot() == originalPitch,
+                    "Deposit did not restore the original view");
         }
         wasDepositing = depositing;
         return depositing || depositJustEnded;

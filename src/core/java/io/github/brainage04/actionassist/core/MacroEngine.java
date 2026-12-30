@@ -28,9 +28,9 @@ public final class MacroEngine {
     /** Minecraft drops a connection after 30 seconds of silence (Connection.java:433). */
     public static final int SERVER_SILENCE_TIMEOUT_TICKS = 600;
     /** Ticks waited after the container opens for its contents to synchronise. */
-    public static final int DEPOSIT_SYNC_TICKS = 2;
+    public static final int DEPOSIT_SYNC_TICKS = 6;
     /** Ticks waited after depositing before free space is measured. */
-    public static final int DEPOSIT_VERIFY_TICKS = 4;
+    public static final int DEPOSIT_VERIFY_TICKS = 10;
 
     static final int RESULT_SLOT = 0;
     static final int FIRST_GRID_SLOT = 1;
@@ -55,6 +55,7 @@ public final class MacroEngine {
     private int phaseTicks;
     private boolean sneakTapDown;
     private boolean depositProgress;
+    private int nextDepositSlot;
 
     /** Reads {@code settings} at each start, so a running macro keeps the items it started with. */
     public MacroEngine(Supplier<MacroSettings> settings) {
@@ -116,12 +117,17 @@ public final class MacroEngine {
             release(output);
             return;
         }
+        if (isDepositing() && ((screenOpen && !containerOpen) || output.depositInterrupted())) {
+            stop(output, Status.DEPOSIT_INTERRUPTED);
+            return;
+        }
         phaseTicks++;
         switch (phase) {
             case DEPOSIT_RELEASE -> tickDepositRelease(output);
             case DEPOSIT_OPEN -> tickDepositOpen(containerOpen, output);
             case DEPOSIT_TRANSFER -> tickDepositTransfer(containerOpen, inventory, output);
             case DEPOSIT_VERIFY -> tickDepositVerify(containerOpen, inventory, output);
+            case DEPOSIT_RETURN -> tickDepositReturn(output);
             case RUNNING, SETTLE -> tickGameplay(screenOpen, inventory, output);
         }
     }
@@ -234,7 +240,12 @@ public final class MacroEngine {
             stop(output, Status.NOT_ENOUGH_SPACE);
             return;
         }
+        if (!output.hasDepositContainer()) {
+            stop(output, Status.NO_DEPOSIT_CONTAINER);
+            return;
+        }
         release(output);
+        output.beginDepositView();
         enter(Phase.DEPOSIT_RELEASE);
     }
 
@@ -243,15 +254,18 @@ public final class MacroEngine {
         if (phaseTicks < DEPOSIT_RELEASE_TICKS) {
             return;
         }
-        if (!output.openDepositContainer()) {
-            stop(output, Status.NO_DEPOSIT_CONTAINER);
-            return;
+        if (output.aimAtDeposit()) {
+            output.openDepositContainer();
+            enter(Phase.DEPOSIT_OPEN);
+        } else if (phaseTicks >= DEPOSIT_OPEN_TIMEOUT_TICKS) {
+            stop(output, Status.DEPOSIT_UNREACHABLE);
         }
-        enter(Phase.DEPOSIT_OPEN);
     }
 
     private void tickDepositOpen(boolean containerOpen, Output output) {
         if (containerOpen) {
+            nextDepositSlot = 0;
+            depositProgress = false;
             enter(Phase.DEPOSIT_TRANSFER);
             // The server sends the container before it answers the click (ServerPlayer.java:1406,
             // ServerGamePacketListenerImpl.java:302), so an answer without one is final.
@@ -269,18 +283,19 @@ public final class MacroEngine {
         if (phaseTicks < DEPOSIT_SYNC_TICKS) {
             return;
         }
-        for (int slot = 0; slot < InventoryView.SIZE; slot++) {
+        // At most one shift-click per tick, with a fresh screen and interruption check between clicks.
+        while (nextDepositSlot < InventoryView.SIZE) {
+            int slot = nextDepositSlot++;
             String id = reserved[slot] ? null : inventory.itemId(slot);
             depositedIds[slot] = id;
-            depositedCounts[slot] = id == null ? 0 : inventory.count(slot);
-        }
-        for (int slot = 0; slot < InventoryView.SIZE; slot++) {
-            if (depositedIds[slot] != null) {
+            if (id != null) {
+                depositedCounts[slot] = inventory.count(slot);
                 output.depositSlot(slot);
+                // Local clicks apply before incoming drops can refill the same stack.
+                depositProgress |= stackShrank(inventory, slot);
+                return;
             }
         }
-        // Local menu clicks apply immediately, before incoming drops can refill the same stacks.
-        depositProgress = depositMadeProgress(inventory);
         enter(Phase.DEPOSIT_VERIFY);
     }
 
@@ -294,9 +309,18 @@ public final class MacroEngine {
             return;
         }
         output.closeContainer();
-        enter(Phase.SETTLE);
-        if (!depositProgress) {
-            stop(output, Status.DEPOSIT_FULL);
+        enter(Phase.DEPOSIT_RETURN);
+    }
+
+    private void tickDepositReturn(Output output) {
+        if (output.restoreView()) {
+            output.endDepositView();
+            enter(Phase.SETTLE);
+            if (!depositProgress) {
+                stop(output, Status.DEPOSIT_FULL);
+            }
+        } else if (phaseTicks >= DEPOSIT_OPEN_TIMEOUT_TICKS) {
+            stop(output, Status.DEPOSIT_INTERRUPTED);
         }
     }
 
@@ -306,13 +330,15 @@ public final class MacroEngine {
      */
     private boolean depositMadeProgress(InventoryView inventory) {
         for (int slot = 0; slot < InventoryView.SIZE; slot++) {
-            String deposited = depositedIds[slot];
-            if (deposited != null
-                    && (!deposited.equals(inventory.itemId(slot)) || inventory.count(slot) < depositedCounts[slot])) {
+            if (depositedIds[slot] != null && stackShrank(inventory, slot)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean stackShrank(InventoryView inventory, int slot) {
+        return !depositedIds[slot].equals(inventory.itemId(slot)) || inventory.count(slot) < depositedCounts[slot];
     }
 
     private void applyHeldInputs(Output output) {
@@ -330,6 +356,9 @@ public final class MacroEngine {
         Macro stopped = macro;
         if (phase == Phase.DEPOSIT_TRANSFER || phase == Phase.DEPOSIT_VERIFY) {
             output.closeContainer();
+        }
+        if (isDepositing()) {
+            output.endDepositView();
         }
         macro = null;
         enter(Phase.RUNNING);
@@ -405,7 +434,8 @@ public final class MacroEngine {
         DEPOSIT_RELEASE,
         DEPOSIT_OPEN,
         DEPOSIT_TRANSFER,
-        DEPOSIT_VERIFY
+        DEPOSIT_VERIFY,
+        DEPOSIT_RETURN
     }
 
     public enum ClickKind {
@@ -442,8 +472,20 @@ public final class MacroEngine {
 
         boolean hasDepositContainer();
 
-        /** Interacts with the selected deposit container; {@code false} when none is selected. */
-        boolean openDepositContainer();
+        void beginDepositView();
+
+        boolean depositInterrupted();
+
+        /** Advances the turn; true only once the live crosshair hits the selected container. */
+        boolean aimAtDeposit();
+
+        void openDepositContainer();
+
+        /** Advances the return turn; true when gameplay can resume. */
+        boolean restoreView();
+
+        /** Releases the saved view, restoring it on failure unless the player took control. */
+        void endDepositView();
 
         /** Whether the server has yet to process the click that opens the deposit container. */
         boolean isAwaitingServer();

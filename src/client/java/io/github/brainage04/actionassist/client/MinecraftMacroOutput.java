@@ -9,13 +9,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 final class MinecraftMacroOutput implements MacroEngine.Output {
     private final Minecraft minecraft;
@@ -24,8 +21,9 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     private boolean sneakPressed;
     private boolean veinPressed;
     private KeyMapping veinMineKey;
-    private BlockPos depositContainer;
-    private AbstractContainerMenu depositMenu;
+    private BlockEntity depositContainer;
+    private DepositView depositView;
+    private AbstractContainerScreen<?> depositScreen;
     private boolean awaitingDepositMenu;
 
     MinecraftMacroOutput(Minecraft minecraft, StatusMessages statusMessages) {
@@ -74,7 +72,7 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
 
     @Override
     public void depositSlot(int inventorySlot) {
-        AbstractContainerMenu menu = depositMenu;
+        AbstractContainerMenu menu = depositScreen.getMenu();
         var inventory = minecraft.player.getInventory();
         for (int index = 0; index < menu.slots.size(); index++) {
             Slot slot = menu.slots.get(index);
@@ -91,15 +89,37 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     }
 
     @Override
-    public boolean openDepositContainer() {
-        if (depositContainer == null) {
-            return false;
-        }
-        depositMenu = null;
+    public void beginDepositView() {
+        depositView = new DepositView(minecraft, depositContainer);
+    }
+
+    @Override
+    public boolean depositInterrupted() {
+        return depositView.interrupted(minecraft, depositContainer);
+    }
+
+    @Override
+    public boolean aimAtDeposit() {
+        return depositView.aim(minecraft);
+    }
+
+    @Override
+    public void openDepositContainer() {
         awaitingDepositMenu = true;
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(depositContainer), Direction.UP, depositContainer, false);
-        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
-        return true;
+        use();
+    }
+
+    @Override
+    public boolean restoreView() {
+        return depositView.restore(minecraft);
+    }
+
+    @Override
+    public void endDepositView() {
+        depositView.finish(minecraft);
+        depositView = null;
+        depositScreen = null;
+        awaitingDepositMenu = false;
     }
 
     @Override
@@ -109,10 +129,10 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
 
     @Override
     public void closeContainer() {
-        if (depositMenu != null && isDepositContainerOpen()) {
+        if (depositScreen != null && isDepositContainerOpen() && depositScreen.getMenu().getCarried().isEmpty()) {
             minecraft.player.closeContainer();
         }
-        depositMenu = null;
+        depositScreen = null;
         awaitingDepositMenu = false;
     }
 
@@ -125,10 +145,10 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
             return false;
         }
         if (awaitingDepositMenu) {
-            depositMenu = minecraft.player.containerMenu;
+            depositScreen = screen;
             awaitingDepositMenu = false;
         }
-        return depositMenu != null && minecraft.player.containerMenu == depositMenu;
+        return screen == depositScreen;
     }
 
     @Override
@@ -140,12 +160,18 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
                         "message.actionassist.macro." + macro.name().toLowerCase(Locale.ROOT)));
     }
 
-    BlockPos depositContainer() {
-        return depositContainer;
+    void clearRemovedContainer() {
+        if (depositContainer != null && (depositContainer.isRemoved() || depositContainer.getLevel() != minecraft.level)) {
+            depositContainer = null;
+        }
     }
 
-    void setDepositContainer(BlockPos position) {
-        depositContainer = position;
+    BlockPos depositContainer() {
+        return depositContainer == null ? null : depositContainer.getBlockPos();
+    }
+
+    void setDepositContainer(BlockEntity container) {
+        depositContainer = container;
     }
 
     /**
@@ -168,7 +194,8 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     void release() {
         setSneak(false);
         setVeinKey(false);
-        depositMenu = null;
+        depositView = null;
+        depositScreen = null;
         awaitingDepositMenu = false;
     }
 

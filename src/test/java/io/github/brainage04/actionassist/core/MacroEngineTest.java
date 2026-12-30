@@ -177,6 +177,8 @@ class MacroEngineTest {
 
         engine.tick(true, true, true, inventory, output);
         tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+        assertEquals(List.of(0), output.deposits);
+        tick(34, true);
         List<Integer> expectedDeposits = new ArrayList<>();
         for (int slot = 0; slot < 34; slot++) {
             expectedDeposits.add(slot);
@@ -188,6 +190,13 @@ class MacroEngineTest {
         }
         tick(MacroEngine.DEPOSIT_VERIFY_TICKS, true);
         assertEquals(1, output.closes);
+        assertTrue(engine.isDepositing());
+        output.restored = false;
+        tick(5);
+        assertEquals(0, output.uses);
+        assertFalse(output.vein);
+        output.restored = true;
+        tick(1);
         assertFalse(engine.isDepositing());
         int usesBeforeResume = output.uses;
         tick(MacroEngine.SETTLE_TICKS);
@@ -203,7 +212,9 @@ class MacroEngineTest {
 
         tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
         engine.tick(true, true, true, inventory, output);
-        tick(MacroEngine.DEPOSIT_SYNC_TICKS + MacroEngine.DEPOSIT_VERIFY_TICKS, true);
+        transferFullInventory();
+        tick(MacroEngine.DEPOSIT_VERIFY_TICKS, true);
+        tick(1);
 
         assertNull(engine.activeMacro());
         assertEquals(Status.DEPOSIT_FULL, output.statuses.getLast());
@@ -218,12 +229,13 @@ class MacroEngineTest {
 
         tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
         engine.tick(true, true, true, inventory, output);
-        tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+        transferFullInventory();
         // Everything was deposited, then drops still in flight refilled the emptied slots.
         for (int slot = 0; slot < InventoryView.SIZE - 1; slot++) {
             inventory.set(slot, "minecraft:wheat_seeds", 1);
         }
         tick(MacroEngine.DEPOSIT_VERIFY_TICKS, true);
+        tick(1);
 
         assertEquals(Macro.CROP, engine.activeMacro());
         assertFalse(engine.isDepositing());
@@ -238,11 +250,12 @@ class MacroEngineTest {
 
         tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
         engine.tick(true, true, true, inventory, output);
-        tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+        transferFullInventory();
         for (int slot = 0; slot < InventoryView.SIZE - 1; slot++) {
             inventory.set(slot, "minecraft:wheat_seeds", 1);
         }
         tick(MacroEngine.DEPOSIT_VERIFY_TICKS, true);
+        tick(1);
 
         assertEquals(Macro.CROP, engine.activeMacro());
         assertFalse(engine.isDepositing());
@@ -257,9 +270,10 @@ class MacroEngineTest {
 
         tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
         engine.tick(true, true, true, inventory, output);
-        tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+        transferFullInventory();
         inventory.set(0, "minecraft:wheat_seeds", 10);
         tick(MacroEngine.DEPOSIT_VERIFY_TICKS, true);
+        tick(1);
 
         assertEquals(Macro.CROP, engine.activeMacro());
     }
@@ -273,6 +287,55 @@ class MacroEngineTest {
 
         assertNull(engine.activeMacro());
         assertEquals(Status.NO_DEPOSIT_CONTAINER, output.statuses.getLast());
+    }
+
+    @Test
+    void aBlockedCrosshairNeverDispatchesAUse() {
+        output.depositContainer = true;
+        output.aimed = false;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
+
+        tick(1 + MacroEngine.DEPOSIT_OPEN_TIMEOUT_TICKS);
+
+        assertEquals(Status.DEPOSIT_UNREACHABLE, output.statuses.getLast());
+        assertEquals(0, output.opens);
+        assertEquals(0, output.uses);
+        assertFalse(output.viewOwned);
+    }
+
+    @Test
+    void manualInputDuringAimYieldsTheCameraWithoutOpening() {
+        output.depositContainer = true;
+        output.aimed = false;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
+        tick(8);
+        assertTrue(output.viewOwned);
+
+        output.interrupted = true;
+        output.aimed = true;
+        tick(1);
+
+        assertNull(engine.activeMacro());
+        assertFalse(output.viewOwned);
+        assertEquals(0, output.opens);
+        assertEquals(Status.DEPOSIT_INTERRUPTED, output.statuses.getLast());
+    }
+
+    @Test
+    void anUnrelatedScreenDuringOpenIsNotClickedOrClosed() {
+        output.depositContainer = true;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
+        tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
+
+        engine.tick(true, true, false, inventory, output);
+
+        assertFalse(output.viewOwned);
+        assertEquals(0, output.closes);
+        assertTrue(output.deposits.isEmpty());
+        assertEquals(Status.DEPOSIT_INTERRUPTED, output.statuses.getLast());
     }
 
     @Test
@@ -342,7 +405,7 @@ class MacroEngineTest {
         fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
         tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
         engine.tick(true, true, true, inventory, output);
-        tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+        transferFullInventory();
         int transferred = output.deposits.size();
 
         tick(1);
@@ -404,6 +467,26 @@ class MacroEngineTest {
 
         assertTrue(output.clicks.contains(click(0, 0, ClickKind.QUICK_MOVE)));
         assertEquals(Macro.PEBBLE, engine.activeMacro());
+    }
+
+    @Test
+    void interruptingBetweenStacksStopsFurtherClicks() {
+        output.depositContainer = true;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat", 64);
+        tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
+        engine.tick(true, true, true, inventory, output);
+        tick(MacroEngine.DEPOSIT_SYNC_TICKS, true);
+
+        tick(1);
+        tick(3, true);
+
+        assertEquals(List.of(0), output.deposits);
+        assertEquals(Status.DEPOSIT_INTERRUPTED, output.statuses.getLast());
+    }
+
+    private void transferFullInventory() {
+        tick(MacroEngine.DEPOSIT_SYNC_TICKS + InventoryView.SIZE - 1, true);
     }
 
     private void fillStorageExcept(int free, int firstStorageSlot, String id, int count) {
@@ -484,6 +567,10 @@ class MacroEngineTest {
         private final List<Status> statuses = new ArrayList<>();
         private boolean depositContainer;
         private boolean awaitingServer;
+        private boolean viewOwned;
+        private boolean interrupted;
+        private boolean aimed = true;
+        private boolean restored = true;
         private boolean sneak;
         private boolean vein;
         private int sneakPresses;
@@ -535,11 +622,33 @@ class MacroEngineTest {
         }
 
         @Override
-        public boolean openDepositContainer() {
-            if (depositContainer) {
-                opens++;
-            }
-            return depositContainer;
+        public void beginDepositView() {
+            viewOwned = true;
+        }
+
+        @Override
+        public boolean depositInterrupted() {
+            return interrupted;
+        }
+
+        @Override
+        public boolean aimAtDeposit() {
+            return aimed;
+        }
+
+        @Override
+        public void openDepositContainer() {
+            opens++;
+        }
+
+        @Override
+        public boolean restoreView() {
+            return restored;
+        }
+
+        @Override
+        public void endDepositView() {
+            viewOwned = false;
         }
 
         @Override

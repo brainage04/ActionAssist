@@ -31,7 +31,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -99,11 +98,15 @@ public final class PlatformScenario {
     private static volatile boolean setupComplete;
     private static volatile BlockPos origin;
     private static BlockPos chest;
+    private static FixtureInventory loadout;
 
     private static MacroObserver observer = new MacroObserver();
     private static int clientUses;
     private static int clientUsesAtPause;
     private static boolean clientUsedWithScreenOpen;
+    private static boolean occlusionPassed;
+    private static float beforeBlockedYaw;
+    private static float beforeBlockedPitch;
 
     private static volatile int pebblesGenerated;
     private static volatile int overflow;
@@ -210,6 +213,11 @@ public final class PlatformScenario {
         }
         Level level = player.level();
         if (level.isClientSide()) {
+            check(phase != Phase.CHECK_OCCLUSION || !ClientRuntime.engine().isDepositing(),
+                    "A blocked deposit must not use the chest or the obstruction");
+            if (position.equals(chest)) {
+                assertTargeted(Minecraft.getInstance(), chest, "deposit chest at use");
+            }
             if (position.equals(origin)) {
                 clientUses++;
                 if (ScreenAccess.currentScreen(Minecraft.getInstance()) != null) {
@@ -287,6 +295,7 @@ public final class PlatformScenario {
             case RUN_CROP -> runCrop(minecraft);
             case FINISH -> finish(minecraft);
             case PREPARE_SHUTDOWN -> prepareShutdown(minecraft);
+            case CHECK_OCCLUSION -> checkOcclusion(minecraft);
             case KEY_SWITCH -> keySwitch(minecraft);
             case CHECK_SHUTDOWN -> checkShutdown(minecraft);
             default -> throw new IllegalStateException("Unexpected phase " + phase);
@@ -437,12 +446,12 @@ public final class PlatformScenario {
                 "Expected the pebble macro to keep running; stopped after " + phaseTicks + " ticks, "
                         + pebblesGenerated + " pebbles, " + observer.deposits + " deposits");
         int depositsBefore = observer.deposits;
-        observer.observeInputs(minecraft, minecraft.options.keyPlayerList, observer.trackDeposits(engine));
+        observer.observeInputs(minecraft, minecraft.options.keyPlayerList, observer.trackDeposits(minecraft, engine, chest));
         if (depositsBefore == 0 && observer.deposits == 1) {
             stallServer(minecraft);
         }
         observer.observeHand(minecraft, engine);
-        assertPebbleFiller(minecraft);
+        loadout.assertReserved(minecraft.player.getInventory());
         if (pebblesGenerated < PEBBLE_TOTAL) {
             check(phaseTicks < PHASE_TIMEOUT_TICKS, "Expected " + PEBBLE_TOTAL + " pebbles within "
                     + PHASE_TIMEOUT_TICKS + " ticks; generated " + pebblesGenerated + " with " + observer.deposits + " deposits");
@@ -549,7 +558,7 @@ public final class PlatformScenario {
         if (phaseTicks <= 2) {
             return;
         }
-        boolean depositTick = observer.trackDeposits(engine);
+        boolean depositTick = observer.trackDeposits(minecraft, engine, chest);
         if (phaseTicks >= PAUSE_AT_TICK && phaseTicks <= PAUSE_AT_TICK + 40) {
             exercisePause(minecraft, engine);
             return;
@@ -557,7 +566,7 @@ public final class PlatformScenario {
         check(engine.activeMacro() == Macro.CROP,
                 "Expected the crop macro to keep running; stopped after " + phaseTicks + " ticks with " + observer.deposits + " deposits");
         observer.observeInputs(minecraft, minecraft.options.keyPlayerList, depositTick);
-        assertCropFiller(minecraft);
+        loadout.assertReserved(minecraft.player.getInventory());
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
@@ -646,6 +655,9 @@ public final class PlatformScenario {
             for (BlockPos crop : cropPositions()) {
                 player.level().setBlock(crop, Blocks.AIR.defaultBlockState(), 3);
             }
+            if (standalone) {
+                player.level().setBlock(chest.west().above(), (occlusionPassed ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 3);
+            }
             player.getInventory().clearContent();
             player.inventoryMenu.broadcastChanges();
         });
@@ -667,8 +679,41 @@ public final class PlatformScenario {
                 return;
             }
         }
+        if (standalone && !occlusionPassed) {
+            if (!minecraft.level.getBlockState(chest.west().above()).is(Blocks.STONE)) {
+                return;
+            }
+            beforeBlockedYaw = minecraft.player.getYRot();
+            beforeBlockedPitch = minecraft.player.getXRot();
+            click(minecraft, CROP_KEY);
+            enter(Phase.CHECK_OCCLUSION, "Checking that a blocked chest is never clicked");
+            return;
+        }
         click(minecraft, CROP_KEY);
         enter(Phase.KEY_SWITCH, "Switching the vein-mining key between macro starts");
+    }
+
+    private static void checkOcclusion(Minecraft minecraft) {
+        check(phaseTicks < 200, "Expected a bounded stop for the obstructed chest");
+        if (phaseTicks == 2) {
+            check(ClientRuntime.engine().activeMacro() == Macro.CROP, "Expected the crop macro to start");
+            submitSetup(minecraft, (server, player) -> {
+                for (int slot = 1; slot < 36; slot++) {
+                    player.getInventory().setItem(slot, new ItemStack(Items.WHEAT));
+                }
+                player.inventoryMenu.broadcastChanges();
+            });
+        }
+        if (phaseTicks <= 2 || ClientRuntime.engine().activeMacro() != null) {
+            return;
+        }
+        assertMacroStatus(minecraft, "deposit_unreachable", "crop");
+        check(minecraft.player.getYRot() == beforeBlockedYaw && minecraft.player.getXRot() == beforeBlockedPitch,
+                "Expected the original view after failing to aim");
+        check(ScreenAccess.currentScreen(minecraft) == null, "A blocked deposit opened a screen");
+        occlusionPassed = true;
+        report.setProperty("deposit.occlusion", "true");
+        enter(Phase.FINISH, "Blocked deposit stopped safely");
     }
 
     private static void checkShutdown(Minecraft minecraft) throws IOException {
@@ -742,6 +787,7 @@ public final class PlatformScenario {
     }
 
     private static void submitPebbleSetup(Minecraft minecraft) {
+        loadout = new FixtureInventory(true, PEBBLE_FREE_MAIN_SLOTS);
         submitSetup(minecraft, (server, player) -> {
             BlockPos base = player.blockPosition();
             origin = base;
@@ -759,17 +805,13 @@ public final class PlatformScenario {
             level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
             run(server, "difficulty peaceful");
             run(server, "gamemode survival @a");
-            Inventory inventory = player.getInventory();
-            inventory.clearContent();
-            for (int slot = 9; slot <= 35 - PEBBLE_FREE_MAIN_SLOTS; slot++) {
-                inventory.setItem(slot, new ItemStack(Items.PAPER));
-            }
-            inventory.setItem(8, new ItemStack(Items.WOODEN_SHOVEL));
+            loadout.prepare(player.getInventory());
             positionPlayer(server);
         });
     }
 
     private static void submitCropSetup(Minecraft minecraft) {
+        loadout = new FixtureInventory(false, CROP_FREE_SLOTS);
         submitSetup(minecraft, (server, player) -> {
             Level level = player.level();
             if (level.getBlockEntity(chest) instanceof Container container) {
@@ -783,11 +825,7 @@ public final class PlatformScenario {
                         Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7),
                         3);
             }
-            Inventory inventory = player.getInventory();
-            inventory.clearContent();
-            for (int slot = 1; slot < 36 - CROP_FREE_SLOTS + 1; slot++) {
-                inventory.setItem(slot, new ItemStack(Items.PAPER));
-            }
+            loadout.prepare(player.getInventory());
             positionPlayer(server);
         });
     }
@@ -854,25 +892,9 @@ public final class PlatformScenario {
         }
     }
 
-    private static void assertPebbleFiller(Minecraft minecraft) {
-        Inventory inventory = minecraft.player.getInventory();
-        check(inventory.getItem(8).is(Items.WOODEN_SHOVEL), "Expected the reserved shovel to stay in slot 8");
-        for (int slot = 9; slot <= 35 - PEBBLE_FREE_MAIN_SLOTS; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            check(stack.is(Items.PAPER) && stack.getCount() == 1, "Expected reserved paper in slot " + slot + ", found " + stack);
-        }
-    }
-
-    private static void assertCropFiller(Minecraft minecraft) {
-        Inventory inventory = minecraft.player.getInventory();
-        for (int slot = 1; slot < 36 - CROP_FREE_SLOTS + 1; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            check(stack.is(Items.PAPER) && stack.getCount() == 1, "Expected reserved paper in slot " + slot + ", found " + stack);
-        }
-    }
-
     static void assertTargeted(Minecraft minecraft, BlockPos expected, String description) {
-        boolean targeted = minecraft.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(expected);
+        boolean targeted = minecraft.hitResult instanceof BlockHitResult hit
+                && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(expected);
         check(targeted, "Expected the crosshair on the " + description + " at " + expected + ", found "
                 + (minecraft.hitResult instanceof BlockHitResult hit ? hit.getBlockPos() : minecraft.hitResult)
                 + " while " + minecraft.level.getBlockState(expected) + " is there; player at " + minecraft.player.position());
@@ -989,6 +1011,7 @@ public final class PlatformScenario {
         RUN_CROP,
         FINISH,
         PREPARE_SHUTDOWN,
+        CHECK_OCCLUSION,
         KEY_SWITCH,
         CHECK_SHUTDOWN
     }

@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,7 +34,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -84,6 +84,8 @@ public final class ModpackCompatibilityClientGameTest {
     private static final int PHASE_TIMEOUT_TICKS = 6_000;
     /** Each macro runs at least this long, so sustained operation across many cycles is exercised. */
     private static final int MIN_PHASE_TICKS = 600;
+    private static FixtureInventory loadout;
+    private static int loadoutTicks;
 
     private static Phase phase = Phase.BOOT;
     private static boolean worldRequested;
@@ -144,6 +146,7 @@ public final class ModpackCompatibilityClientGameTest {
         switch (phase) {
             case WAIT_FOR_RECORDER -> waitForRecorder(minecraft);
             case SELECT_CONTAINER -> selectContainer(minecraft);
+            case CONFIRM_SELECTION -> confirmSelection(minecraft);
             case START_PEBBLES -> startPebbles(minecraft);
             case FARM_PEBBLES -> farmPebbles(minecraft);
             case START_CROPS -> startCrops(minecraft);
@@ -203,16 +206,20 @@ public final class ModpackCompatibilityClientGameTest {
     }
 
     private static void selectContainer(Minecraft minecraft) {
-        if (!setupComplete || phaseTicks < 20) {
+        check(phaseTicks < PHASE_TIMEOUT_TICKS, "Expected the deposit chest under the crosshair");
+        if (!setupComplete || phaseTicks < 20 || minecraft.screen != null) {
             return;
         }
-        if (phaseTicks == 20) {
-            minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(chest));
-            return;
-        }
-        if (phaseTicks == 21) {
-            assertTargeted(minecraft, chest, "deposit chest");
+        minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(chest));
+        if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(chest)) {
             click(minecraft, SELECT_KEY);
+            enter(Phase.CONFIRM_SELECTION, "Checking the F6 selection");
+        }
+    }
+
+    private static void confirmSelection(Minecraft minecraft) {
+        if (phaseTicks < (FixtureInventory.RECORDING ? 25 : 2)) {
             return;
         }
         check(chest.equals(ClientRuntime.depositContainer()),
@@ -223,6 +230,9 @@ public final class ModpackCompatibilityClientGameTest {
 
     private static void startPebbles(Minecraft minecraft) {
         if (phaseTicks < 2) {
+            return;
+        }
+        if (FixtureInventory.RECORDING && showLoadout(minecraft)) {
             return;
         }
         assertTargeted(minecraft, dirt, "pebble dirt");
@@ -239,12 +249,12 @@ public final class ModpackCompatibilityClientGameTest {
         check(engine.activeMacro() == Macro.PEBBLE,
                 "Expected the pebble macro to keep running; it stopped after " + phaseTicks + " ticks with "
                         + observer.deposits + " deposits and chest " + chestContents);
-        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(engine));
+        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(minecraft, engine, chest));
         observer.observeHand(minecraft, engine);
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
-        assertReservedPebbleFiller(minecraft);
+        loadout.assertReserved(minecraft.player.getInventory());
 
         Map<String, Integer> contents = chestContents;
         boolean pebblesDeposited = contents.keySet().stream().anyMatch(id -> id.endsWith("_pebble"));
@@ -312,6 +322,9 @@ public final class ModpackCompatibilityClientGameTest {
             cropAimSet = true;
             return;
         }
+        if (FixtureInventory.RECORDING && showLoadout(minecraft)) {
+            return;
+        }
         if (!(minecraft.hitResult instanceof BlockHitResult hit)
                 || hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(origin)) {
             return;
@@ -324,20 +337,17 @@ public final class ModpackCompatibilityClientGameTest {
 
     private static void farmCrops(Minecraft minecraft) throws ReflectiveOperationException {
         MacroEngine engine = ClientRuntime.engine();
-        if (phaseTicks == 2) {
-            giveEssenceStack(minecraft);
-        }
         if (phaseTicks <= 2) {
             return;
         }
         check(engine.activeMacro() == Macro.CROP,
                 "Expected the crop macro to keep running; it stopped after " + phaseTicks + " ticks with "
                         + observer.deposits + " deposits and chest " + chestContents);
-        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(engine));
+        observer.observeInputs(minecraft, ultimineKey(), observer.trackDeposits(minecraft, engine, chest));
         if (phaseTicks % 10 == 0) {
             snapshotServer(minecraft);
         }
-        assertReservedCropFiller(minecraft);
+        loadout.assertReserved(minecraft.player.getInventory());
 
         boolean essenceDeposited = chestContents.getOrDefault(INFERIUM_ESSENCE, 0) > 0;
         if (phaseTicks < MIN_PHASE_TICKS
@@ -451,22 +461,20 @@ public final class ModpackCompatibilityClientGameTest {
         }
     }
 
-    /**
-     * Stands in for earlier harvests: an unreserved full essence stack means the next harvested essence
-     * needs a fresh slot, so the natural harvest itself fills the inventory and triggers the deposit.
-     */
-    private static void giveEssenceStack(Minecraft minecraft) {
-        MinecraftServer server = minecraft.getSingleplayerServer();
-        var playerId = minecraft.player.getUUID();
-        server.execute(() -> {
-            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            var essence = BuiltInRegistries.ITEM.get(ResourceLocation.parse(INFERIUM_ESSENCE));
-            player.getInventory().setItem(35, new ItemStack(essence, 64));
-            player.inventoryMenu.broadcastChanges();
-        });
+    /** Show the existing tools and materials before collecting anything. */
+    private static boolean showLoadout(Minecraft minecraft) {
+        loadoutTicks++;
+        if (loadoutTicks == 1) {
+            KeyMapping.click(minecraft.options.keyInventory.getDefaultKey());
+        } else if (loadoutTicks == 41) {
+            check(minecraft.screen instanceof InventoryScreen, "Expected the inventory preview");
+            minecraft.player.closeContainer();
+        }
+        return loadoutTicks <= 45;
     }
 
     private static void submitPebbleSetup(Minecraft minecraft) {
+        loadout = new FixtureInventory(true, PEBBLE_FREE_MAIN_SLOTS);
         submitSetup(minecraft, (level, player) -> {
             origin = testOrigin(player);
             dirt = origin;
@@ -474,12 +482,14 @@ public final class ModpackCompatibilityClientGameTest {
             clearTestArea(level, origin);
             level.setBlockAndUpdate(dirt, Blocks.DIRT.defaultBlockState());
             level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-            fillInventory(player, PEBBLE_FREE_MAIN_SLOTS, true);
+            fillInventory(player);
             positionPlayer(player, origin);
         });
     }
 
     private static void submitCropSetup(Minecraft minecraft) {
+        loadoutTicks = 0;
+        loadout = new FixtureInventory(false, CROP_FREE_SLOTS);
         submitSetup(minecraft, (level, player) -> {
             clearDroppedItems(level, origin);
             if (level.getBlockEntity(chest) instanceof Container container) {
@@ -489,7 +499,7 @@ public final class ModpackCompatibilityClientGameTest {
             for (BlockPos crop : new BlockPos[] {origin.west(), origin, origin.east()}) {
                 level.setBlockAndUpdate(crop.below(), inferiumFarmland().defaultBlockState());
             }
-            fillInventory(player, CROP_FREE_SLOTS, false);
+            fillInventory(player);
             positionPlayer(player, origin);
         });
     }
@@ -506,48 +516,12 @@ public final class ModpackCompatibilityClientGameTest {
         });
     }
 
-    /**
-     * Occupies every slot except {@code free} with reserved single paper items: the macros must never
-     * touch them. The pebble layout keeps the whole hotbar except a shovel in slot 8 empty.
-     */
-    private static void fillInventory(ServerPlayer player, int free, boolean pebbleLayout) {
+    private static void fillInventory(ServerPlayer player) {
         var inventory = player.getInventory();
-        inventory.clearContent();
-        int firstFiller = pebbleLayout ? 9 : 0;
-        int lastFiller = 35 - free;
-        for (int slot = firstFiller; slot <= lastFiller; slot++) {
-            inventory.setItem(slot, new ItemStack(Items.PAPER));
-        }
-        if (pebbleLayout) {
-            inventory.setItem(8, new ItemStack(Items.WOODEN_SHOVEL));
-        } else {
-            inventory.setItem(0, ItemStack.EMPTY);
-            inventory.setItem(lastFiller + 1, new ItemStack(Items.PAPER));
-        }
+        loadout.prepare(inventory);
         inventory.selected = 0;
         player.containerMenu.broadcastChanges();
         player.inventoryMenu.broadcastChanges();
-    }
-
-    private static void assertReservedPebbleFiller(Minecraft minecraft) {
-        var inventory = minecraft.player.getInventory();
-        check(inventory.getItem(8).is(Items.WOODEN_SHOVEL), "Expected the reserved shovel to stay in slot 8");
-        for (int slot = 9; slot <= 35 - PEBBLE_FREE_MAIN_SLOTS; slot++) {
-            check(inventory.getItem(slot).is(Items.PAPER) && inventory.getItem(slot).getCount() == 1,
-                    "Expected reserved filler in slot " + slot + ", found " + inventory.getItem(slot));
-        }
-    }
-
-    private static void assertReservedCropFiller(Minecraft minecraft) {
-        var inventory = minecraft.player.getInventory();
-        int reserved = 0;
-        for (int slot = 0; slot < 36; slot++) {
-            if (inventory.getItem(slot).is(Items.PAPER)) {
-                check(inventory.getItem(slot).getCount() == 1, "Expected reserved paper to stay a single item");
-                reserved++;
-            }
-        }
-        check(reserved == 36 - CROP_FREE_SLOTS, "Expected " + (36 - CROP_FREE_SLOTS) + " reserved filler slots, found " + reserved);
     }
 
     private static void submitSetup(Minecraft minecraft, ServerSetup setup) {
@@ -687,6 +661,7 @@ public final class ModpackCompatibilityClientGameTest {
         BOOT,
         WAIT_FOR_RECORDER,
         SELECT_CONTAINER,
+        CONFIRM_SELECTION,
         START_PEBBLES,
         FARM_PEBBLES,
         START_CROPS,

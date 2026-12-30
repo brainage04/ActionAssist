@@ -6,7 +6,7 @@ ActionAssist is a client-side Fabric and NeoForge mod for Minecraft 1.21.1 to 26
 
 - **Pebble macro**: look at a dirt block with an empty hand and start it, and it holds sneak and right-clicks 20 times per second to drop pebbles, shift-clicks a picked-up pebble from the hand into the main inventory and compacts stacks of four or more pebbles in the 2x2 crafting grid
 - **Crop macro**: look at a crop and start it, and it right-clicks 20 times per second while holding the vein-mining key (FTB Ultimine's by default) so right-clicks harvest and replant the whole field, and it taps sneak on every other client tick for Squat Grow
-- **Deposits**: select a chest or any container block within reach and the macro empties its inventory into it when the inventory fills, without you looking at it
+- **Deposits**: select a visible container within reach. When inventory space runs low, the macro turns to it, opens it under the crosshair, deposits collected items and turns back before resuming
 - **Reserved slots**: whatever occupies your inventory when a macro starts is never moved, compacted or deposited, and a macro needs at least three free slots to start
 - **Safe stops**: synthetic inputs are released whenever a macro stops, a screen opens or the player disconnects, and a macro stops with an action-bar message if it cannot deposit
 

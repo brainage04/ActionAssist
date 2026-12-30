@@ -65,7 +65,7 @@ The stop-key checks finish any in-flight deposit before queuing `G5` or `G4`. Op
 
 Crop setup uses client-visible farmland, crop survival, planted crops and the crosshair hit as readiness boundaries instead of fixed tick delays.
 
-It remains recordable with `:mc1211Neoforge:recordClientGameTest`. The extended start wait documented by `GTR_RECORDING_START_WAIT_SECONDS=240` accommodates first-run model loading.
+Record with `:mc1211Neoforge:recordClientGameTest`. The extended start wait documented by `GTR_RECORDING_START_WAIT_SECONDS=240` accommodates first-run model loading. Recording shows the starting inventory before each macro: the same tools and building supplies, plus planting supplies for the field. This leaves five main slots for pebbles and three total slots for crops. No drops are preloaded. Unrecorded regression runs use paper and a reserved wooden shovel to catch accidental slot changes. Both runs require the live chest hit, a visible chest menu and a return to the original view for each deposit.
 
 Launch a specific development client with configuration on demand to avoid initializing unrelated Minecraft toolchains:
 

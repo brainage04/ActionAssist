@@ -35,6 +35,7 @@ public final class ClientRuntime {
         }
 
         boolean connected = minecraft.player != null && minecraft.level != null && minecraft.gameMode != null;
+        output.clearRemovedContainer();
         consumeControls(minecraft, connected);
         if (!connected && wasConnected) {
             output.release();
@@ -109,11 +110,12 @@ public final class ClientRuntime {
             statusMessages.show("message.actionassist.container_cleared");
             return;
         }
-        if (minecraft.level.getBlockEntity(position) == null) {
+        var container = minecraft.level.getBlockEntity(position);
+        if (container == null) {
             statusMessages.show("message.actionassist.container_invalid");
             return;
         }
-        output.setDepositContainer(position.immutable());
+        output.setDepositContainer(container);
         statusMessages.show(
                 "message.actionassist.container_selected", position.getX(), position.getY(), position.getZ());
     }
