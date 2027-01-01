@@ -16,7 +16,7 @@
     "--python-exit-code",
     "1",
     "--python",
-    "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/blender-y/actionassist-3x.py"
+    "<local-icon-variants>/round3/blender-y/actionassist-3x.py"
   ],
   "returncode": 0,
   "wall_seconds": 43.77478148200316,
