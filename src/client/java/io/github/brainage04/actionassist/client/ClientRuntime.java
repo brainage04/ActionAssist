@@ -1,6 +1,7 @@
 package io.github.brainage04.actionassist.client;
 
 import io.github.brainage04.actionassist.ActionAssist;
+import io.github.brainage04.actionassist.core.ClientSession;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
 import io.github.brainage04.actionassist.core.SettingsFile;
@@ -16,7 +17,7 @@ public final class ClientRuntime {
     private static MinecraftMacroOutput output;
     private static ClientInventoryView inventory;
     private static StatusMessages statusMessages;
-    private static boolean wasConnected;
+    private static final ClientSession session = new ClientSession();
 
     private ClientRuntime() {
     }
@@ -35,13 +36,14 @@ public final class ClientRuntime {
         }
 
         boolean connected = minecraft.player != null && minecraft.level != null && minecraft.gameMode != null;
+        boolean sessionChanged = session.update(connected, minecraft.player, minecraft.level);
         output.clearRemovedContainer();
-        consumeControls(minecraft, connected);
-        if (!connected && wasConnected) {
+        if (sessionChanged) {
+            engine.stop(output);
             output.release();
             output.setDepositContainer(null);
         }
-        wasConnected = connected;
+        consumeControls(minecraft, connected);
 
         boolean screenOpen = connected && ScreenAccess.currentScreen(minecraft) != null;
         boolean containerOpen = connected && engine.isDepositing() && output.isDepositContainerOpen();
