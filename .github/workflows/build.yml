@@ -36,8 +36,8 @@ jobs:
         run: >-
           xvfb-run -a --server-args="-screen 0 1280x720x24"
           ./gradlew --no-daemon --continue
-          :mc263Fabric:runClientGameTest
-          :mc263Fabric:runProductionClientGameTest
+          :mc2641Fabric:runClientGameTest
+          :mc2641Fabric:runProductionClientGameTest
           :mc1211Neoforge:runClientGameTest
           platformGameTest -PplatformGameTestClients=3
       - uses: actions/upload-artifact@v4

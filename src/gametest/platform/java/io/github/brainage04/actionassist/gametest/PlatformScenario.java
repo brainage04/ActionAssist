@@ -311,12 +311,16 @@ public final class PlatformScenario {
         StringBuilder answer = new StringBuilder();
         CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
         dispatcher.register(ConfigCommand.create((source, message) -> {
-            String colour = "";
-            for (Component part : message.toFlatList(Style.EMPTY)) {
-                String next = "<" + part.getStyle().getColor() + ">";
-                answer.append(next.equals(colour) ? "" : next).append(part.getString());
-                colour = next;
-            }
+            String[] colour = {""};
+            message.getVisualOrderText().accept((index, style, codePoint) -> {
+                String next = "<" + style.getColor() + ">";
+                if (!next.equals(colour[0])) {
+                    answer.append(next);
+                    colour[0] = next;
+                }
+                answer.appendCodePoint(codePoint);
+                return true;
+            });
         }));
         dispatcher.execute("actionassist config " + arguments, new Object());
         return answer.toString();

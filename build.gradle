@@ -69,7 +69,8 @@ ext.minecraftTargets = [
         mc12111: [minecraft: "1.21.11", fabricApi: "0.141.7+1.21.11",  neoForge: "21.11.48",       neoForgeMinimum: "21.11.44",       java: 21],
         mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.5+26.1.2",   neoForge: "26.1.2.130",       neoForgeMinimum: "26.1.2.87",       java: 25],
         mc262  : [minecraft: "26.2",    fabricApi: "0.161.2+26.2",     neoForge: "26.2.0.95",       neoForgeMinimum: "26.2.0.88",       java: 25],
-        mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25]
+        mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25],
+        mc2641 : [minecraft: "26.4.1",  fabricApi: "0.170.1+26.4.1",   neoForge: "26.4.1.11-beta",   neoForgeMinimum: "26.4.0.0-beta",   java: 25]
 ]
 
 abstract class VirtualDisplays implements BuildService<VirtualDisplays.Parameters>, AutoCloseable {
@@ -150,6 +151,8 @@ subprojects { targetProject ->
     // Key categories were translation keys until 1.21.8, and their identifier class was renamed in 1.21.11.
     def keyCategory = targetId in ["mc1211", "mc1214", "mc1215", "mc1218"] ? "string"
             : targetId == "mc12110" ? "resourcelocation" : "identifier"
+    // Minecraft 26.4.1 replaced SharedSuggestionProvider with SuggestionContext and CustomSuggestion.
+    def suggestions = targetId == "mc2641" ? "264" : "legacy"
     apply plugin: "java"
     if (loader == "neoforge" && unobfuscated) {
         apply plugin: "dev.architectury.loom-no-remap"
@@ -158,7 +161,7 @@ subprojects { targetProject ->
         apply plugin: unobfuscatedFabric ? "net.fabricmc.fabric-loom" : "dev.architectury.loom"
     }
 
-    def productionClientGameTests = targetId == "mc263" && loader == "fabric"
+    def productionClientGameTests = targetId == "mc2641" && loader == "fabric"
     def modpackGameTest = targetId == "mc1211" && loader == "neoforge"
     def platformTarget = "${target.minecraft}-${loader}"
     def platformRunDir = rootProject.file("run/platformGameTest/${platformTarget}")
@@ -212,6 +215,7 @@ subprojects { targetProject ->
                     rootProject.file("src/client-${clientFamily}/java"),
                     rootProject.file("src/key-category-${keyCategory}/java"),
                     rootProject.file("src/screen-${screenOwner}/java"),
+                    rootProject.file("src/suggestions-${suggestions}/java"),
                     rootProject.file("src/${loader}/java")
             ] + (loader == "fabric" ? [rootProject.file("src/fabric-${clientFamily}/java")] : []))
             resources.setSrcDirs([
@@ -478,7 +482,7 @@ tasks.named("build") {
     dependsOn tasks.named("collectReleaseArtifacts")
 }
 
-project(":mc263Fabric").tasks.matching {
+project(":mc2641Fabric").tasks.matching {
     it.name == "runProductionClientGameTest"
 }.configureEach {
     mustRunAfter {
@@ -488,8 +492,8 @@ project(":mc263Fabric").tasks.matching {
 
 // These clients share the caller's display, so they run one after another, and the platform clients start after them.
 def singleClients = [
-        ":mc263Fabric:runClientGameTest",
-        ":mc263Fabric:runProductionClientGameTest",
+        ":mc2641Fabric:runClientGameTest",
+        ":mc2641Fabric:runProductionClientGameTest",
         ":mc1211Neoforge:runClientGameTest"
 ]
 subprojects { targetProject ->
