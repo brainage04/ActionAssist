@@ -17,6 +17,7 @@ pluginManagement {
         }
         maven { url = "https://maven.architectury.dev/" }
         maven { url = "https://maven.neoforged.net/releases/" }
+        maven { url = "https://maven.minecraftforge.net/" }
         maven { url = "https://maven.fabricmc.net/" }
         mavenCentral()
         gradlePluginPortal()
@@ -39,3 +40,5 @@ targets.each { target ->
         project(":${projectName}").projectDir = file("targets/${target}/${loader}")
     }
 }
+include(":mc2641Forge")
+project(":mc2641Forge").projectDir = file("targets/mc2641/forge")
