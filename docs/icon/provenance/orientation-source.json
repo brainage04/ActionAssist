@@ -28,7 +28,7 @@
       "proof": "All captured Ex Deorum pebbles inherit minecraft:item/generated."
     }
   ],
-  "local_official_jar": "/home/thomas/.gradle/caches/fabric-loom/1.21.1/neoforge/21.1.244/minecraft-merged-mojang.jar",
+  "local_official_jar": "<gradle-home>/caches/fabric-loom/1.21.1/neoforge/21.1.244/minecraft-merged-mojang.jar",
   "jar_sha256": "8fedaea0d093b45092dbfb2e12f0d9aff4f67016ba57a6582e6eff52911c1aa9",
   "empirical_client_evidence": "evidence/client-spamming-t5.png shows vertical plate faces, thin edge-on profiles, and separated ground shadows during real clicking.",
   "entity_rotation_is_not_render_spin": "Dataset preserves NBT Rotation yaw/pitch and separately actual client ItemEntity.getSpin(0), age, bobOffs. Server NBT Rotation is not substituted for rendered yaw.",

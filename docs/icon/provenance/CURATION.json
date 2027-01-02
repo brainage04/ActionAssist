@@ -1,7 +1,7 @@
 {
   "mod": "ActionAssist",
   "source_folder": "round3/blender-y",
-  "source_folder_absolute": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/blender-y",
+  "source_folder_absolute": "<local-icon-variants>/round3/blender-y",
   "icon_source": "blender-y/actionassist-3x.png",
   "icon_sha256_source": "a90ea8507f40777f62de16396ac98b7e9323eac150012fefea7ff1b789a82615",
   "icon_sha256_copy": "a90ea8507f40777f62de16396ac98b7e9323eac150012fefea7ff1b789a82615",

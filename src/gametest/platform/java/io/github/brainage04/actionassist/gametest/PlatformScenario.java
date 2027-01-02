@@ -201,9 +201,10 @@ public final class PlatformScenario {
     }
 
     /**
-     * Counts client right-clicks on the fixture block for the screen-pause check. On the server, dirt
-     * yields one pebble stand-in per sneaking empty-hand click; mature wheat is harvested and
-     * replanted, along the whole row while the vein-mining key is held.
+     * Counts client right-clicks on any block for the screen-pause check: the macro clicks the wheat
+     * while harvesting and the chest when it resumes into a deposit. On the server, dirt yields one
+     * pebble stand-in per sneaking empty-hand click; mature wheat is harvested and replanted, along
+     * the whole row while the vein-mining key is held.
      *
      * @return whether the server-side stand-in consumed the click; always false on the client
      */
@@ -218,11 +219,9 @@ public final class PlatformScenario {
             if (position.equals(chest)) {
                 assertTargeted(Minecraft.getInstance(), chest, "deposit chest at use");
             }
-            if (position.equals(origin)) {
-                clientUses++;
-                if (ScreenAccess.currentScreen(Minecraft.getInstance()) != null) {
-                    clientUsedWithScreenOpen = true;
-                }
+            clientUses++;
+            if (ScreenAccess.currentScreen(Minecraft.getInstance()) != null) {
+                clientUsedWithScreenOpen = true;
             }
             return false;
         }
