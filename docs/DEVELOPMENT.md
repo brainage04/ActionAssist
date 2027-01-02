@@ -38,18 +38,18 @@ The Fabric GameTest mod adds a second screen reference to `Minecraft`. Opening t
 
 ## Fabric client GameTests
 
-The Minecraft 26.3 Fabric client GameTest runs the same scenario against development classes and against the packaged jar in Loom's isolated production client:
+The Minecraft 26.4.1 Fabric client GameTest runs the same scenario against development classes and against the packaged jar in Loom's isolated production client:
 
 ```shell
 ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
 xvfb-run -a --server-args="-screen 0 1280x720x24" \
-./gradlew --no-daemon --configure-on-demand :mc263Fabric:runClientGameTest
+./gradlew --no-daemon --configure-on-demand :mc2641Fabric:runClientGameTest
 
 ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
-./gradlew --no-daemon --configure-on-demand :mc263Fabric:runProductionClientGameTest
+./gradlew --no-daemon --configure-on-demand :mc2641Fabric:runProductionClientGameTest
 ```
 
-Record the packaged scenario with `:mc263Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
+Record the packaged scenario with `:mc2641Fabric:recordClientGameTest`. Video, metadata, and the retained run workspace are written below `build/recordings`.
 
 ## ATM10 To the Sky GameTest (real mods)
 
@@ -71,11 +71,11 @@ Launch a specific development client with configuration on demand to avoid initi
 
 ```shell
 ./gradlew --no-daemon --configure-on-demand :mc1211Fabric:runClient
-./gradlew --no-daemon --configure-on-demand :mc263Neoforge:runClient
+./gradlew --no-daemon --configure-on-demand :mc2641Neoforge:runClient
 ```
 
 ## Releases
 
-This repo ships one Fabric jar and one NeoForge jar per Minecraft version. The shared two-jar release workflow cannot publish all 18 jars. The build names them `actionassist-<minecraft>-<loader>-<version>.jar` in `build/libs`. Its own `release.yml` builds every target on an annotated `vX.Y.Z` tag, fails if the tag does not match `mod_version` or a target's jar is missing, and attaches all jars to the GitHub release with the tag message as the notes. To release, set `mod_version` in `gradle.properties`, push the commit, then push the tag.
+This repo ships one Fabric jar and one NeoForge jar per Minecraft version. The shared two-jar release workflow cannot publish all 20 jars. The build names them `actionassist-<minecraft>-<loader>-<version>.jar` in `build/libs`. Its own `release.yml` builds every target on an annotated `vX.Y.Z` tag, fails if the tag does not match `mod_version` or a target's jar is missing, and attaches all jars to the GitHub release with the tag message as the notes. To release, set `mod_version` in `gradle.properties`, push the commit, then push the tag.
 
 Modrinth and CurseForge uploads are manual. Upload one Modrinth version per Minecraft version and loader, using the release's tag notes as the changelog. `.modrinth/project.json` holds the Modrinth categories and the client-only side support, and every version is marked `client_side=required` and `server_side=unsupported`.

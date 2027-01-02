@@ -78,8 +78,8 @@ final class DepositView {
         if (Math.abs(horizontal) < 0.001F && Math.abs(vertical) < 0.001F) {
             return true;
         }
-        yaw += Mth.clamp(horizontal, -STEP, STEP);
-        pitch += Mth.clamp(vertical, -STEP, STEP);
+        yaw += Math.clamp(horizontal, -STEP, STEP);
+        pitch += Math.clamp(vertical, -STEP, STEP);
         player.setYRot(yaw);
         player.setXRot(pitch);
         return false;

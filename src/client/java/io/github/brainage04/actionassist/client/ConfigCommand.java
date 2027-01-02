@@ -15,7 +15,6 @@ import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -43,10 +42,9 @@ public final class ConfigCommand<S> {
         return literal(ActionAssist.MOD_ID).then(shown("config", context -> showAll(context.getSource()))
                 .then(setting(SettingsFile.VEIN_MINE_KEY)
                         .then(RequiredArgumentBuilder.<S, String>argument(KEY, StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                .suggests(CommandSuggestions.strings(() ->
                                         Arrays.stream(Minecraft.getInstance().options.keyMappings)
-                                                .map(KeyMapping::getName),
-                                        builder))
+                                                .map(KeyMapping::getName)))
                                 .executes(context -> change(
                                         context.getSource(),
                                         SettingsFile.VEIN_MINE_KEY,
@@ -54,14 +52,13 @@ public final class ConfigCommand<S> {
                 .then(setting(SettingsFile.COMPACT_ITEMS)
                         .then(literal("add").then(RequiredArgumentBuilder.<S, String>argument(
                                         ITEM, StringArgumentType.greedyString())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                        BuiltInRegistries.ITEM.keySet(), builder))
+                                .suggests(CommandSuggestions.itemIds())
                                 .executes(context -> addItem(
                                         context.getSource(), StringArgumentType.getString(context, ITEM).strip()))))
                         .then(literal("remove").then(RequiredArgumentBuilder.<S, String>argument(
                                         ITEM, StringArgumentType.greedyString())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                        settings().compactItems(), builder))
+                                .suggests(CommandSuggestions.strings(() ->
+                                        settings().compactItems().stream()))
                                 .executes(context -> removeItem(
                                         context.getSource(), StringArgumentType.getString(context, ITEM).strip()))))
                         .then(literal("clear").executes(context -> changeItems(context.getSource(), List.of()))))

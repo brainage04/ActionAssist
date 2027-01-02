@@ -69,7 +69,8 @@ ext.minecraftTargets = [
         mc12111: [minecraft: "1.21.11", fabricApi: "0.141.7+1.21.11",  neoForge: "21.11.48",       neoForgeMinimum: "21.11.44",       java: 21],
         mc2612 : [minecraft: "26.1.2",  fabricApi: "0.155.5+26.1.2",   neoForge: "26.1.2.130",       neoForgeMinimum: "26.1.2.87",       java: 25],
         mc262  : [minecraft: "26.2",    fabricApi: "0.161.2+26.2",     neoForge: "26.2.0.95",       neoForgeMinimum: "26.2.0.88",       java: 25],
-        mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25]
+        mc263  : [minecraft: "26.3",    fabricApi: "0.170.0+26.3",     neoForge: "26.3.0.119",       neoForgeMinimum: "26.3.0.99",       java: 25],
+        mc2641 : [minecraft: "26.4.1",  fabricApi: "0.170.1+26.4.1",   neoForge: "26.4.1.11-beta",   neoForgeMinimum: "26.4.0.0-beta",   forge: "26.4.1-68.0.4", forgeMinimum: "68", java: 25]
 ]
 
 abstract class VirtualDisplays implements BuildService<VirtualDisplays.Parameters>, AutoCloseable {
@@ -150,15 +151,17 @@ subprojects { targetProject ->
     // Key categories were translation keys until 1.21.8, and their identifier class was renamed in 1.21.11.
     def keyCategory = targetId in ["mc1211", "mc1214", "mc1215", "mc1218"] ? "string"
             : targetId == "mc12110" ? "resourcelocation" : "identifier"
+    // Minecraft 26.4.1 replaced SharedSuggestionProvider with SuggestionContext and CustomSuggestion.
+    def suggestions = targetId == "mc2641" ? "264" : "legacy"
     apply plugin: "java"
-    if (loader == "neoforge" && unobfuscated) {
+    if ((loader == "neoforge" || loader == "forge") && unobfuscated) {
         apply plugin: "dev.architectury.loom-no-remap"
         apply plugin: "dev.architectury.loom"
     } else {
         apply plugin: unobfuscatedFabric ? "net.fabricmc.fabric-loom" : "dev.architectury.loom"
     }
 
-    def productionClientGameTests = targetId == "mc263" && loader == "fabric"
+    def productionClientGameTests = targetId == "mc2641" && loader == "fabric"
     def modpackGameTest = targetId == "mc1211" && loader == "neoforge"
     def platformTarget = "${target.minecraft}-${loader}"
     def platformRunDir = rootProject.file("run/platformGameTest/${platformTarget}")
@@ -182,6 +185,7 @@ subprojects { targetProject ->
     repositories {
         maven { url = "https://maven.architectury.dev/" }
         maven { url = "https://maven.neoforged.net/releases/" }
+        maven { url = "https://maven.minecraftforge.net/" }
         maven { url = "https://maven.fabricmc.net/" }
         mavenCentral()
         maven {
@@ -212,6 +216,7 @@ subprojects { targetProject ->
                     rootProject.file("src/client-${clientFamily}/java"),
                     rootProject.file("src/key-category-${keyCategory}/java"),
                     rootProject.file("src/screen-${screenOwner}/java"),
+                    rootProject.file("src/suggestions-${suggestions}/java"),
                     rootProject.file("src/${loader}/java")
             ] + (loader == "fabric" ? [rootProject.file("src/fabric-${clientFamily}/java")] : []))
             resources.setSrcDirs([
@@ -271,12 +276,16 @@ subprojects { targetProject ->
         }
         if (loader == "neoforge") {
             neoForge { }
+        } else if (loader == "forge") {
+            forge {
+                mixinConfig "actionassist.mixins.json"
+            }
         }
-        // Loom also registers the main source set as mod group "main"; NeoForge's in-development
-        // locator keeps one group per mod, so the NeoForge GameTest classes must join that group.
-        def modGroup = mods.maybeCreate(loader == "neoforge" ? "main" : "actionassist")
+        // Loom also registers the main source set as mod group "main"; NeoForge/Forge's in-development
+        // locator keeps one group per mod, so the GameTest classes must join that group.
+        def modGroup = mods.maybeCreate((loader == "neoforge" || loader == "forge") ? "main" : "actionassist")
         modGroup.sourceSet(sourceSets.main)
-        if (loader == "neoforge") {
+        if (loader == "neoforge" || loader == "forge") {
             modGroup.sourceSet(sourceSets.gametest)
         }
         if (modpackGameTest) {
@@ -331,6 +340,8 @@ subprojects { targetProject ->
         } else if (loader == "fabric") {
             implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
             implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+        } else if (loader == "forge") {
+            forge "net.minecraftforge:forge:${target.forge}"
         } else {
             neoForge "net.neoforged:neoforge:${target.neoForge}"
         }
@@ -359,17 +370,18 @@ subprojects { targetProject ->
             mod_version      : rootProject.mod_version,
             minecraft_version: target.minecraft,
             neoforge_minimum : target.neoForgeMinimum,
-            java_level       : target.java
+            forge_minimum    : target.forgeMinimum ?: "",
+            java_level       : loader == "forge" ? 21 : target.java
     ]
     tasks.withType(ProcessResources).configureEach {
         inputs.properties(metadata)
-        filesMatching(["fabric.mod.json", "META-INF/neoforge.mods.toml", "actionassist.mixins.json"]) {
+        filesMatching(["fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "actionassist.mixins.json"]) {
             expand(metadata)
         }
     }
     def preparePlatformGameTest = tasks.register("preparePlatformGameTest", Sync) {
         from rootProject.file("src/gametest/fixtures/platform")
-        if (loader == "neoforge") {
+        if (loader == "neoforge" || loader == "forge") {
             from rootProject.file("src/gametest/fixtures/platform-neoforge")
         }
         // Each 26.x release asks to back up and file-fix worlds saved by an earlier release, which
@@ -425,6 +437,9 @@ subprojects { targetProject ->
                 "Minecraft-Version": target.minecraft,
                 "Mod-Loader": loader
         )
+        if (loader == "forge") {
+            manifest.attributes("MixinConfigs": "actionassist.mixins.json")
+        }
     }
     if (modpackGameTest) {
         def gameTestRunDir = rootProject.file("run/clientGameTest/1.21.1-neoforge")
@@ -478,7 +493,7 @@ tasks.named("build") {
     dependsOn tasks.named("collectReleaseArtifacts")
 }
 
-project(":mc263Fabric").tasks.matching {
+project(":mc2641Fabric").tasks.matching {
     it.name == "runProductionClientGameTest"
 }.configureEach {
     mustRunAfter {
@@ -488,8 +503,8 @@ project(":mc263Fabric").tasks.matching {
 
 // These clients share the caller's display, so they run one after another, and the platform clients start after them.
 def singleClients = [
-        ":mc263Fabric:runClientGameTest",
-        ":mc263Fabric:runProductionClientGameTest",
+        ":mc2641Fabric:runClientGameTest",
+        ":mc2641Fabric:runProductionClientGameTest",
         ":mc1211Neoforge:runClientGameTest"
 ]
 subprojects { targetProject ->
