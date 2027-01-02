@@ -69,9 +69,10 @@ public final class SettingsFile {
      */
     public boolean reload() throws IOException {
         if (Files.notExists(path)) {
+            MacroSettings defaults = MacroSettings.defaults();
+            write(defaults);
             broken = false;
-            settings = MacroSettings.defaults();
-            write();
+            settings = defaults;
             return false;
         }
         broken = true;
@@ -121,14 +122,18 @@ public final class SettingsFile {
         return element.getAsBoolean();
     }
 
-    /** Writes through a temporary file, so a crash never leaves half a config. */
     private void write() throws IOException {
+        write(settings);
+    }
+
+    /** Writes through a temporary file, so a crash never leaves half a config. */
+    private void write(MacroSettings value) throws IOException {
         JsonArray items = new JsonArray();
-        settings.compactItems().forEach(items::add);
+        value.compactItems().forEach(items::add);
         JsonObject object = new JsonObject();
-        object.addProperty(VEIN_MINE_KEY, settings.veinMineKey());
+        object.addProperty(VEIN_MINE_KEY, value.veinMineKey());
         object.add(COMPACT_ITEMS, items);
-        object.addProperty(STATUS_MESSAGES, settings.statusMessages());
+        object.addProperty(STATUS_MESSAGES, value.statusMessages());
 
         Files.createDirectories(path.getParent());
         Path temporary = path.resolveSibling(FILE_NAME + ".tmp");

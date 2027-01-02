@@ -1,6 +1,7 @@
 package io.github.brainage04.actionassist.client;
 
 import io.github.brainage04.actionassist.ActionAssist;
+import io.github.brainage04.actionassist.core.HeldKey;
 import io.github.brainage04.actionassist.core.Macro;
 import io.github.brainage04.actionassist.core.MacroEngine;
 import io.github.brainage04.actionassist.mixin.MinecraftActionInvoker;
@@ -18,8 +19,8 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     private final Minecraft minecraft;
     private final StatusMessages statusMessages;
 
-    private boolean sneakPressed;
-    private boolean veinPressed;
+    private final HeldKey sneakHeld = new HeldKey();
+    private final HeldKey veinHeld = new HeldKey();
     private KeyMapping veinMineKey;
     private BlockEntity depositContainer;
     private DepositView depositView;
@@ -33,16 +34,14 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
 
     /**
      * Held inputs are re-asserted every tick so focus changes that release all key mappings do not
-     * silently drop them; a key is only released if this output pressed it.
+     * silently drop them; a key is only released if this output pressed it, and a key the player
+     * already holds is left alone.
      */
     @Override
     public void setSneak(boolean down) {
-        if (down) {
-            minecraft.options.keyShift.setDown(true);
-            sneakPressed = true;
-        } else if (sneakPressed) {
-            minecraft.options.keyShift.setDown(false);
-            sneakPressed = false;
+        KeyMapping key = minecraft.options.keyShift;
+        if (sneakHeld.shouldChange(down, key.isDown())) {
+            key.setDown(down);
         }
     }
 
@@ -51,12 +50,8 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
         if (veinMineKey == null) {
             return;
         }
-        if (down) {
-            veinMineKey.setDown(true);
-            veinPressed = true;
-        } else if (veinPressed) {
-            veinMineKey.setDown(false);
-            veinPressed = false;
+        if (veinHeld.shouldChange(down, veinMineKey.isDown())) {
+            veinMineKey.setDown(down);
         }
     }
 
@@ -139,6 +134,7 @@ final class MinecraftMacroOutput implements MacroEngine.Output {
     /** Claims the first container response to our open request, then requires that exact menu. */
     boolean isDepositContainerOpen() {
         if (minecraft.player == null
+                || minecraft.level == null
                 || minecraft.player.containerMenu == minecraft.player.inventoryMenu
                 || !(ScreenAccess.currentScreen(minecraft) instanceof AbstractContainerScreen<?> screen)
                 || screen.getMenu() != minecraft.player.containerMenu) {

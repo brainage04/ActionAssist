@@ -113,8 +113,7 @@ public final class MacroEngine {
             return;
         }
         if (!connected) {
-            macro = null;
-            release(output);
+            stop(output, null);
             return;
         }
         if (isDepositing() && ((screenOpen && !containerOpen) || output.depositInterrupted())) {

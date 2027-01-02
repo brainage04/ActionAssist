@@ -90,6 +90,26 @@ class MacroEngineTest {
     }
 
     @Test
+    void disconnectingDuringADepositClosesTheContainerAndReleasesTheView() {
+        output.depositContainer = true;
+        engine.toggle(Macro.CROP, inventory, output);
+        fillStorageExcept(1, 0, "minecraft:wheat_seeds", 64);
+        tick(1 + MacroEngine.DEPOSIT_RELEASE_TICKS);
+        engine.tick(true, true, true, inventory, output);
+        assertTrue(engine.isDepositing());
+
+        engine.tick(false, false, false, inventory, output);
+
+        assertNull(engine.activeMacro());
+        assertFalse(engine.isDepositing());
+        assertFalse(output.viewOwned);
+        assertEquals(1, output.closes);
+        assertFalse(output.sneak);
+        assertFalse(output.vein);
+        assertEquals(List.of(Status.STARTED), output.statuses);
+    }
+
+    @Test
     void pebbleMacroMovesUnreservedHotbarItemsOutOfTheWayOfTheHand() {
         inventory.set(8, TOOL, 1);
         engine.toggle(Macro.PEBBLE, inventory, output);

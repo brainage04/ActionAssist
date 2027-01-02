@@ -101,6 +101,18 @@ class SettingsFileTest {
     }
 
     @Test
+    void failedReloadOfAMissingFileKeepsTheCurrentSettings() throws IOException {
+        SettingsFile file = open();
+        assertTrue(file.update(CUSTOM));
+        Files.delete(file.path());
+        Files.createDirectory(directory.resolve(SettingsFile.FILE_NAME + ".tmp"));
+
+        assertThrows(IOException.class, file::reload);
+
+        assertEquals(CUSTOM, file.settings());
+    }
+
+    @Test
     void unwritableConfigPathWarnsAndUsesDefaults() throws IOException {
         Path configDirectory = directory.resolve("not-a-directory");
         Files.writeString(configDirectory, "occupied");
